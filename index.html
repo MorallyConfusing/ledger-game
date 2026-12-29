@@ -1,0 +1,2923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LEDGER — Spatial Constraint Puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+  /* === TOKENS (GDD 1.1) === */
+  :root {
+    --bg-canvas: #FAF9F5;
+    --bg-surface: #FFFFFF;
+    --bg-cell-empty: #F1EFEA;
+    --bg-elevated: #F6F4EE;
+    --text-primary: #191815;
+    --text-secondary: #6E6B64;
+    --text-tertiary: #97938B;
+    --border-subtle: #E3E0D8;
+    --border-strong: #CBC6BA;
+    --accent: #C86446;
+    --accent-hover: #B55438;
+    --accent-soft: #F6EAE5;
+    --accent-text: #FFFFFF;
+    --seal-lost: #D8D4CC;
+    --pinned-bg: #EBE8E0;
+    --wild-bg: #FBF1EC;
+    --shadow-sm: 0 1px 3px rgba(25, 24, 21, 0.04);
+    --shadow-md: 0 4px 16px rgba(25, 24, 21, 0.06);
+    --shadow-tile: 0 2px 6px rgba(25, 24, 21, 0.07);
+    --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --anim-fast: 140ms;
+    --anim-med: 240ms;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-theme="dark"] {
+    --bg-canvas: #1C1B18;
+    --bg-surface: #252420;
+    --bg-cell-empty: #2F2D28;
+    --bg-elevated: #2A2824;
+    --text-primary: #F2F0EA;
+    --text-secondary: #A19D94;
+    --text-tertiary: #736F68;
+    --border-subtle: #3B3832;
+    --border-strong: #524E46;
+    --accent: #D87A5C;
+    --accent-hover: #E2886B;
+    --accent-soft: #3B2922;
+    --accent-text: #191815;
+    --seal-lost: #4A4640;
+    --pinned-bg: #32302B;
+    --wild-bg: #3D2B24;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.35);
+    --shadow-tile: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+
+  .reduced-motion * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+  }
+
+  /* === RESET & BASE === */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    transition: background var(--anim-med) var(--ease), color var(--anim-med) var(--ease);
+  }
+  button {
+    font-family: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .hidden { display: none !important; }
+
+  /* === LAYOUT SHELL === */
+  #app {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .screen {
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* === TOP UTIL (THEME TOGGLE) === */
+  .theme-corner {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 40;
+    display: flex;
+    gap: 8px;
+  }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    box-shadow: var(--shadow-sm);
+    transition: background var(--anim-fast) var(--ease), color var(--anim-fast) var(--ease), border-color var(--anim-fast) var(--ease);
+  }
+  .icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); background: var(--bg-elevated); }
+  .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* === CARDS & BUTTONS === */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+  .btn {
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 18px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background var(--anim-fast) var(--ease), border-color var(--anim-fast) var(--ease), transform var(--anim-fast) var(--ease);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-text);
+    border: 1px solid transparent;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--border-strong); }
+  .btn-ghost {
+    color: var(--text-secondary);
+    font-size: 14px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+  }
+  .btn-ghost:hover { color: var(--text-primary); background: var(--bg-elevated); }
+  .btn-danger {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13px; width: auto; }
+
+  /* === HOMEPAGE === */
+  .home-card { text-align: center; padding: 40px 28px 32px; }
+  .wordmark {
+    font-family: var(--font-serif);
+    font-size: 46px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    line-height: 1.05;
+    color: var(--text-primary);
+  }
+  .wordmark-rule {
+    width: 36px;
+    height: 2px;
+    background: var(--accent);
+    margin: 14px auto 16px;
+    border-radius: 2px;
+  }
+  .tagline {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    max-width: 290px;
+    margin: 0 auto 24px;
+  }
+  .home-best {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+  }
+  .home-best strong { font-family: var(--font-serif); font-size: 14px; color: var(--text-primary); font-weight: 600; }
+  .home-actions { display: flex; flex-direction: column; gap: 10px; }
+  .home-subactions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .home-subactions .btn { font-size: 13px; min-height: 40px; padding: 8px 6px; }
+  .first-visit-banner {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    border: 1px solid rgba(200, 100, 70, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+  .first-visit-banner .actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* === GAMEPLAY LAYOUT === */
+  .game-shell {
+    width: 100%;
+    max-width: 540px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 0 12px;
+  }
+  .game-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+  }
+  .seals-wrap { display: flex; align-items: center; gap: 6px; }
+  .seal {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 1px solid rgba(0,0,0,0.08);
+    transition: background var(--anim-med) var(--ease), transform var(--anim-med) var(--ease);
+    position: relative;
+  }
+  .seal::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.45);
+  }
+  .seal.lost { background: var(--seal-lost); transform: scale(0.86); }
+  .seal.lost::after { display: none; }
+  .hud-stats { display: flex; align-items: baseline; gap: 14px; }
+  .hud-item { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+  .hud-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); }
+  .hud-value { font-family: var(--font-serif); font-size: 20px; font-weight: 500; color: var(--text-primary); }
+  .hud-value.streak-active { color: var(--accent); }
+  .topbar-btns { display: flex; align-items: center; gap: 6px; }
+
+  /* Cycle objective pill */
+  .cycle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    box-shadow: var(--shadow-sm);
+  }
+  .cycle-text { color: var(--text-primary); font-weight: 500; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .cycle-mod {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .cycle-meta { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cycle-meta strong { color: var(--text-primary); font-weight: 600; }
+  .cycle-turns.urgent { color: var(--accent); font-weight: 600; }
+
+  /* Board + Margin Slips Matrix */
+  .board-stage {
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+  .ledger-matrix {
+    display: grid;
+    grid-template-columns: repeat(5, var(--cell)) var(--slip-w);
+    grid-template-rows: repeat(5, var(--cell)) var(--slip-h);
+    gap: var(--gap);
+    --gap: 6px;
+    --slip-w: clamp(58px, 16vw, 84px);
+    --slip-h: clamp(46px, 12vw, 56px);
+    --cell: min(calc((min(100vw, 540px) - 32px - var(--slip-w) - (5 * var(--gap))) / 5), 74px);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .ledger-matrix.tutorial-matrix {
+    grid-template-columns: repeat(3, var(--cell)) var(--slip-w);
+    grid-template-rows: repeat(3, var(--cell)) var(--slip-h);
+    --slip-w: clamp(72px, 20vw, 96px);
+    --slip-h: clamp(50px, 13vw, 60px);
+    --cell: clamp(68px, 20vw, 88px);
+  }
+
+  /* Cells */
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    background: var(--bg-cell-empty);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background var(--anim-fast) var(--ease), border-color var(--anim-fast) var(--ease), transform var(--anim-fast) var(--ease);
+    cursor: pointer;
+  }
+  .cell.valid-target {
+    background: var(--bg-surface);
+    border-color: var(--border-strong);
+    border-style: dashed;
+  }
+  .cell.valid-target:hover, .cell.drop-hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  .cell.kb-focus {
+    box-shadow: 0 0 0 2px var(--accent);
+    z-index: 3;
+  }
+  .cell.preview-clear {
+    background: var(--accent-soft);
+  }
+  .cell.ghost-tile::before {
+    content: attr(data-ghost);
+    font-family: var(--font-serif);
+    font-size: clamp(22px, 6vw, 28px);
+    color: var(--accent);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .cell.nudge {
+    animation: nudge 180ms ease;
+  }
+  .cell.clear-flash {
+    animation: clearFlash 320ms var(--ease);
+  }
+  @keyframes nudge {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  @keyframes clearFlash {
+    0% { background: var(--accent-soft); transform: scale(1.04); }
+    100% { background: var(--bg-cell-empty); transform: scale(1); }
+  }
+
+  /* Tiles */
+  .tile {
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-serif);
+    font-size: clamp(22px, 6vw, 30px);
+    font-weight: 500;
+    color: var(--text-primary);
+    box-shadow: var(--shadow-tile);
+    position: relative;
+    transition: transform var(--anim-fast) var(--ease), border-color var(--anim-fast) var(--ease), background var(--anim-fast) var(--ease);
+    touch-action: none;
+    cursor: grab;
+  }
+  .tile:active { cursor: grabbing; }
+  .tile.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(200, 100, 70, 0.22);
+  }
+  .tile.pinned {
+    background: var(--pinned-bg);
+    border-color: var(--border-strong);
+    cursor: default;
+  }
+  .tile.pinned::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background: var(--text-secondary);
+  }
+  .tile.wild {
+    background: var(--wild-bg);
+    border: 1.5px solid var(--accent);
+    color: var(--accent);
+    font-size: clamp(20px, 5.5vw, 26px);
+  }
+  .wild-pips {
+    position: absolute;
+    bottom: 4px;
+    display: flex;
+    gap: 2px;
+  }
+  .wild-pip {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.3;
+  }
+  .wild-pip.on { opacity: 1; }
+  .tile.pop-in { animation: popIn 220ms var(--ease); }
+  @keyframes popIn {
+    0% { transform: scale(0.82); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Rule Slips */
+  .slip {
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 4px;
+    text-align: center;
+    position: relative;
+    transition: background var(--anim-fast) var(--ease), border-color var(--anim-fast) var(--ease);
+    box-shadow: var(--shadow-sm);
+  }
+  .slip.empty {
+    background: transparent;
+    border: 1px dashed var(--border-subtle);
+    box-shadow: none;
+    opacity: 0.4;
+  }
+  .slip.row-slip { width: var(--slip-w); height: var(--cell); }
+  .slip.col-slip { width: var(--cell); height: var(--slip-h); }
+  .slip.preview-ok {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .slip.urgent {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .slip-label {
+    font-size: clamp(10px, 2.7vw, 12px);
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .slip-sub {
+    font-size: 9px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    line-height: 1;
+  }
+  .slip-count {
+    font-size: 10px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+  }
+  .slip.urgent .slip-count {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .corner-spacer { width: var(--slip-w); height: var(--slip-h); }
+
+  /* Floating score toast inside stage */
+  .float-msg {
+    position: fixed;
+    left: 50%;
+    top: 22%;
+    transform: translateX(-50%);
+    background: var(--text-primary);
+    color: var(--bg-canvas);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-md);
+    pointer-events: none;
+    z-index: 60;
+    animation: floatUp 1.3s var(--ease) forwards;
+    white-space: nowrap;
+  }
+  .float-msg.accent { background: var(--accent); color: var(--accent-text); }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, 8px); }
+    18% { opacity: 1; transform: translate(-50%, 0); }
+    78% { opacity: 1; transform: translate(-50%, -6px); }
+    100% { opacity: 0; transform: translate(-50%, -18px); }
+  }
+
+  /* Confirm bar for accessibility toggle */
+  .confirm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    font-size: 13px;
+  }
+  .confirm-bar .actions { display: flex; gap: 6px; }
+
+  /* Draft Tray */
+  .tray-dock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+  }
+  .tray-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    min-width: 52px;
+  }
+  .tray-meta strong { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-primary); }
+  .tray-slots {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+  }
+  .tray-slot {
+    width: clamp(54px, 14vw, 66px);
+    height: clamp(54px, 14vw, 66px);
+    background: var(--bg-cell-empty);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .tray-slot .tile { font-size: clamp(24px, 6.5vw, 30px); }
+  .tray-key {
+    position: absolute;
+    bottom: 2px;
+    right: 4px;
+    font-size: 9px;
+    color: var(--text-tertiary);
+    pointer-events: none;
+  }
+  .reroll-btn {
+    min-width: 72px;
+    height: 52px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-primary);
+    transition: all var(--anim-fast) var(--ease);
+  }
+  .reroll-btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-surface); }
+  .reroll-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .reroll-btn.pulse { animation: rerollPulse 550ms var(--ease); }
+  @keyframes rerollPulse {
+    0% { transform: scale(1); border-color: var(--border-subtle); }
+    40% { transform: scale(1.06); border-color: var(--accent); background: var(--accent-soft); }
+    100% { transform: scale(1); border-color: var(--border-subtle); }
+  }
+  .reroll-cost { font-size: 9px; color: var(--text-secondary); font-weight: 400; }
+
+  .game-hint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-secondary);
+    min-height: 18px;
+  }
+
+  /* Drag ghost element */
+  .drag-proxy {
+    position: fixed;
+    pointer-events: none;
+    z-index: 100;
+    width: 58px;
+    height: 58px;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-serif);
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--text-primary);
+    transform: translate(-50%, -65%);
+  }
+
+  /* Tutorial banner */
+  .tut-header {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tut-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.08em; }
+  .tut-prompt { font-size: 14px; color: var(--text-primary); line-height: 1.45; }
+  .tut-feedback { font-size: 12px; color: var(--accent); min-height: 16px; }
+  .cell.tut-target { border: 2px solid var(--accent); background: var(--accent-soft); }
+  .tile.tut-source { border: 2px solid var(--accent); background: var(--accent-soft); }
+
+  /* === MODALS === */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(25, 24, 21, 0.35);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 80;
+  }
+  [data-theme="dark"] .overlay { background: rgba(0, 0, 0, 0.55); }
+  .modal-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: 24px 22px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .modal-title {
+    font-family: var(--font-serif);
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .badge-new {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-box {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--text-secondary); }
+  .stat-box .val { font-family: var(--font-serif); font-size: 22px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 14px;
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .toggle {
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    position: relative;
+    transition: background var(--anim-fast) var(--ease);
+    flex-shrink: 0;
+  }
+  .toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: transform var(--anim-fast) var(--ease);
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { transform: translateX(20px); }
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 120px;
+  }
+  .inline-confirm {
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .inline-confirm .row { display: flex; gap: 8px; }
+  .records-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .records-table th {
+    text-align: left;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .records-table td {
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+  }
+  .records-table tr:last-child td { border-bottom: none; }
+
+  /* Rule legend compact */
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .legend-chip {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+
+  @media (max-width: 400px) {
+    .home-card { padding: 32px 20px 24px; }
+    .wordmark { font-size: 38px; }
+    .game-topbar { padding: 7px 10px; }
+    .hud-stats { gap: 10px; }
+    .hud-value { font-size: 18px; }
+    .tray-dock { gap: 6px; padding: 8px; }
+    .tray-meta { display: none; }
+    .reroll-btn { min-width: 60px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Persistent corner theme toggle on homepage -->
+  <div class="theme-corner" id="homeCorner">
+    <button class="icon-btn" id="homeThemeBtn" aria-label="Toggle theme" title="Toggle light/dark theme"></button>
+  </div>
+
+  <!-- 1. HOMEPAGE -->
+  <section class="screen" id="screenHome">
+    <div class="card home-card">
+      <h1 class="wordmark">LEDGER</h1>
+      <div class="wordmark-rule"></div>
+      <p class="tagline">A calm spatial puzzle of numbered stones, margin rules, and deliberate turns.</p>
+      <div class="home-best hidden" id="homeBestBadge">Personal Best <strong id="homeBestVal">0</strong></div>
+      <div class="home-actions">
+        <button class="btn btn-primary hidden" id="btnResume">Resume Run</button>
+        <button class="btn btn-primary" id="btnPlay">Play</button>
+        <div class="home-subactions">
+          <button class="btn btn-secondary" id="btnTutorial">Tutorial</button>
+          <button class="btn btn-secondary" id="btnRecords">Records</button>
+          <button class="btn btn-secondary" id="btnSettingsHome">Settings</button>
+        </div>
+      </div>
+      <div class="first-visit-banner hidden" id="firstVisitBanner">
+        <span>New to Ledger? Try the quick 4-step walkthrough.</span>
+        <div class="actions">
+          <button class="btn btn-primary btn-sm" id="btnStartTutBanner">Learn</button>
+          <button class="btn btn-ghost btn-sm" id="btnDismissTutBanner">Skip</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. MAIN GAMEPLAY -->
+  <section class="screen hidden" id="screenGame">
+    <div class="game-shell">
+      <header class="game-topbar">
+        <div class="seals-wrap" id="sealsDisplay" aria-label="Wax Seals remaining"></div>
+        <div class="hud-stats">
+          <div class="hud-item"><span class="hud-label">Score</span><span class="hud-value" id="hudScore">0</span></div>
+          <div class="hud-item"><span class="hud-label">Tier</span><span class="hud-value" id="hudTier">1</span></div>
+          <div class="hud-item"><span class="hud-label">Streak</span><span class="hud-value" id="hudStreak">0</span></div>
+        </div>
+        <div class="topbar-btns">
+          <button class="icon-btn" id="btnGameTheme" aria-label="Toggle theme"></button>
+          <button class="icon-btn" id="btnPause" aria-label="Pause game"></button>
+        </div>
+      </header>
+
+      <div class="cycle-bar">
+        <div class="cycle-text">
+          <span id="cycleObjText">Clear 3 slips</span>
+          <span class="cycle-mod hidden" id="cycleModBadge"></span>
+        </div>
+        <div class="cycle-meta">
+          <span id="cycleProg"><strong>0</strong>/3</span>
+          <span class="cycle-turns" id="cycleTurns">14 left</span>
+        </div>
+      </div>
+
+      <div class="board-stage">
+        <div class="ledger-matrix" id="gameMatrix" role="grid" aria-label="Ledger 5 by 5 puzzle grid"></div>
+      </div>
+
+      <div class="confirm-bar hidden" id="confirmBar">
+        <span id="confirmBarText">Confirm move?</span>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" id="btnCancelMove">Cancel</button>
+          <button class="btn btn-primary btn-sm" id="btnConfirmMove">Confirm</button>
+        </div>
+      </div>
+
+      <div class="tray-dock">
+        <div class="tray-meta">
+          <strong>Draft</strong>
+          <span>3 tiles</span>
+        </div>
+        <div class="tray-slots" id="traySlots"></div>
+        <button class="reroll-btn" id="btnReroll" aria-label="Reroll Draft Tray">
+          <span>Reroll (<span id="rerollCount">1</span>)</span>
+          <span class="reroll-cost">1 turn</span>
+        </button>
+      </div>
+
+      <div class="game-hint" id="gameHint">Tap or drag a tray tile to place, or slide any stone one step.</div>
+
+      <div class="legend-row">
+        <span class="legend-chip"><strong>= T</strong> Sum</span>
+        <span class="legend-chip"><strong>×2/×3</strong> Match</span>
+        <span class="legend-chip"><strong>↑ RUN</strong> Ascend</span>
+        <span class="legend-chip"><strong>ODD/EVEN</strong></span>
+        <span class="legend-chip"><strong>≠ ≥M</strong> Contrast</span>
+        <span class="legend-chip"><strong>n ≥ 3</strong> min</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. INTERACTIVE TUTORIAL -->
+  <section class="screen hidden" id="screenTutorial">
+    <div class="game-shell">
+      <div class="tut-header">
+        <div class="tut-top">
+          <span id="tutStepLabel">Step 1 of 4</span>
+          <button class="btn-ghost btn-sm" id="btnExitTut">Exit</button>
+        </div>
+        <div class="tut-prompt" id="tutPrompt"></div>
+        <div class="tut-feedback" id="tutFeedback"></div>
+      </div>
+
+      <div class="board-stage">
+        <div class="ledger-matrix tutorial-matrix" id="tutMatrix"></div>
+      </div>
+
+      <div class="tray-dock" id="tutTrayDock">
+        <div class="tray-meta"><strong>Tray</strong><span>Sample</span></div>
+        <div class="tray-slots" id="tutTraySlots"></div>
+        <button class="btn btn-primary btn-sm hidden" id="btnTutNext">Start Run</button>
+      </div>
+
+      <div class="seals-wrap hidden" id="tutSealsRow" style="justify-content:center; gap:10px; padding:4px 0;">
+        <span style="font-size:12px; color:var(--text-secondary);">Wax Seals:</span>
+        <div class="seal"></div><div class="seal"></div><div class="seal"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 4. PAUSE MODAL -->
+<div class="overlay hidden" id="modalPause">
+  <div class="modal-card">
+    <div class="modal-title">Paused</div>
+    <button class="btn btn-primary" id="btnResumePlay">Resume</button>
+    <button class="btn btn-secondary" id="btnPauseTutorial">How to Play</button>
+    <button class="btn btn-secondary" id="btnPauseSettings">Settings</button>
+    <button class="btn btn-secondary" id="btnPauseRestart">Restart Run</button>
+    <button class="btn btn-ghost" id="btnPauseHome">Save &amp; Home</button>
+    <div class="inline-confirm hidden" id="pauseRestartConfirm">
+      <span>Restart current run? Your active board will be cleared.</span>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" style="flex:1" id="btnCancelRestart">Cancel</button>
+        <button class="btn btn-danger btn-sm" style="flex:1" id="btnDoRestart">Restart</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5. SETTINGS MODAL -->
+<div class="overlay hidden" id="modalSettings">
+  <div class="modal-card">
+    <div class="modal-title">Settings</div>
+    <div>
+      <div class="setting-row">
+        <div><div>Dark Theme</div><div class="setting-desc">Warm charcoal drafting surface</div></div>
+        <button class="toggle" id="togTheme" aria-label="Dark theme"></button>
+      </div>
+      <div class="setting-row">
+        <div><div>SFX Volume</div><div class="setting-desc">Sound effects only · No music</div></div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="range" id="rngVolume" min="0" max="100" value="70" aria-label="SFX volume">
+          <button class="icon-btn" id="btnMute" style="width:32px;height:32px;" aria-label="Mute sound"></button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><div>Reduced Motion</div><div class="setting-desc">Subtle crossfades instead of nudges</div></div>
+        <button class="toggle" id="togMotion" aria-label="Reduced motion"></button>
+      </div>
+      <div class="setting-row">
+        <div><div>Confirm Moves</div><div class="setting-desc">Tap Confirm before committing a turn</div></div>
+        <button class="toggle" id="togConfirm" aria-label="Confirm moves"></button>
+      </div>
+      <div class="setting-row">
+        <div><div>Saved Records</div><div class="setting-desc">Personal bests &amp; last 10 runs</div></div>
+        <button class="btn btn-danger btn-sm" id="btnClearRecords">Clear</button>
+      </div>
+    </div>
+    <div class="inline-confirm hidden" id="clearRecordsConfirm">
+      <span>Permanently clear all saved personal records?</span>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" style="flex:1" id="btnCancelClear">Cancel</button>
+        <button class="btn btn-danger btn-sm" style="flex:1" id="btnDoClear">Clear All</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btnCloseSettings">Done</button>
+  </div>
+</div>
+
+<!-- 6. RECORDS MODAL -->
+<div class="overlay hidden" id="modalRecords">
+  <div class="modal-card">
+    <div class="modal-title">Records</div>
+    <div class="stat-grid" id="recordsGrid"></div>
+    <div id="recentRunsWrap"></div>
+    <button class="btn btn-primary" id="btnCloseRecords">Close</button>
+  </div>
+</div>
+
+<!-- 7. GAME OVER MODAL -->
+<div class="overlay hidden" id="modalGameOver">
+  <div class="modal-card">
+    <div class="modal-title">
+      <span>Ledger Closed</span>
+      <span class="badge-new hidden" id="goNewRecord">New Record</span>
+    </div>
+    <div class="stat-grid" id="goStatsGrid"></div>
+    <button class="btn btn-primary" id="btnGoPlayAgain">Play Again</button>
+    <button class="btn btn-secondary" id="btnGoHome">Home</button>
+  </div>
+</div>
+
+<!-- Overwrite Active Run Confirm Modal -->
+<div class="overlay hidden" id="modalOverwrite">
+  <div class="modal-card">
+    <div class="modal-title">Start New Run?</div>
+    <p style="font-size:14px; color:var(--text-secondary); line-height:1.5;">You have an unfinished run saved. Starting a new run will replace it, while your personal records stay intact.</p>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-secondary" style="flex:1" id="btnCancelOverwrite">Cancel</button>
+      <button class="btn btn-primary" style="flex:1" id="btnDoOverwrite">Start Fresh</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     CONSTANTS & ICONS
+     ========================================================= */
+  const STORAGE_KEYS = {
+    ACTIVE: 'ledger_active_run_v1',
+    RECORDS: 'ledger_records_v1',
+    SETTINGS: 'ledger_settings_v1'
+  };
+
+  const ICONS = {
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+    vol: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    mute: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>'
+  };
+
+  const DEFAULT_SETTINGS = {
+    theme: 'light',
+    sfxVolume: 0.7,
+    muted: false,
+    reducedMotion: false,
+    confirmMoves: false,
+    seenTutorialPrompt: false
+  };
+
+  const DEFAULT_RECORDS = {
+    bestScore: 0,
+    highestTier: 0,
+    totalRuns: 0,
+    totalSlipsCleared: 0,
+    totalCrossClears: 0,
+    bestTurnScore: 0,
+    bestStreak: 0,
+    longestTimeSeconds: 0,
+    recentRuns: []
+  };
+
+  // GDD 1.1 Tier Table (Tiers 1–15)
+  const TIER_TABLE = [
+    null,
+    { types: ['sum','pair'], active: 2, dMin: 10, dMax: 11, weights: [25,25,25,15,10], sumMin: 6, sumMax: 10, cMin: 9, cMax: 11, target: 3, turns: 14, crossReq: 0, earlyReq: 0, pinned: 0 },
+    { types: ['sum','pair'], active: 3, dMin: 9, dMax: 10, weights: [25,25,20,15,15], sumMin: 6, sumMax: 11, cMin: 9, cMax: 11, target: 4, turns: 15, crossReq: 0, earlyReq: 0, pinned: 0 },
+    { types: ['sum','pair','run'], active: 3, dMin: 8, dMax: 9, weights: [22,22,22,18,16], sumMin: 7, sumMax: 12, cMin: 9, cMax: 11, target: 4, turns: 14, crossReq: 0, earlyReq: 0, pinned: 0 },
+    { types: ['sum','pair','run','parity'], active: 3, dMin: 8, dMax: 9, weights: [20,20,20,20,20], sumMin: 7, sumMax: 12, cMin: 9, cMax: 11, target: 5, turns: 16, crossReq: 0, earlyReq: 0, pinned: 0 },
+    { types: ['sum','pair','run','parity'], active: 4, dMin: 7, dMax: 8, weights: [20,20,20,20,20], sumMin: 7, sumMax: 13, cMin: 9, cMax: 11, target: 5, turns: 16, crossReq: 1, earlyReq: 0, pinned: 0 },
+    { types: ['sum','pair','run','parity','trio'], active: 4, dMin: 7, dMax: 8, weights: [18,20,22,20,20], sumMin: 8, sumMax: 13, cMin: 9, cMax: 11, target: 5, turns: 15, crossReq: 0, earlyReq: 2, pinned: 0 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 4, dMin: 7, dMax: 8, weights: [18,18,20,22,22], sumMin: 8, sumMax: 14, cMin: 9, cMax: 11, target: 5, turns: 15, crossReq: 0, earlyReq: 0, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 4, dMin: 6, dMax: 8, weights: [16,18,20,23,23], sumMin: 9, sumMax: 14, cMin: 9, cMax: 12, target: 6, turns: 16, crossReq: 1, earlyReq: 0, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 4, dMin: 6, dMax: 7, weights: [16,18,20,23,23], sumMin: 9, sumMax: 14, cMin: 9, cMax: 12, target: 6, turns: 15, crossReq: 0, earlyReq: 2, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 5, dMin: 6, dMax: 7, weights: [15,18,20,23,24], sumMin: 9, sumMax: 15, cMin: 9, cMax: 12, target: 6, turns: 16, crossReq: 2, earlyReq: 0, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 5, dMin: 6, dMax: 7, weights: [15,17,20,24,24], sumMin: 9, sumMax: 15, cMin: 10, cMax: 13, target: 7, turns: 17, crossReq: 0, earlyReq: 0, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 5, dMin: 6, dMax: 7, weights: [15,17,20,24,24], sumMin: 9, sumMax: 15, cMin: 10, cMax: 13, target: 7, turns: 16, crossReq: 1, earlyReq: 0, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 5, dMin: 6, dMax: 6, weights: [14,16,20,25,25], sumMin: 9, sumMax: 15, cMin: 10, cMax: 13, target: 7, turns: 16, crossReq: 0, earlyReq: 3, pinned: 1 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 5, dMin: 6, dMax: 6, weights: [14,16,20,25,25], sumMin: 9, sumMax: 15, cMin: 10, cMax: 13, target: 8, turns: 18, crossReq: 2, earlyReq: 0, pinned: 2 },
+    { types: ['sum','pair','run','parity','trio','contrast'], active: 6, dMin: 6, dMax: 6, weights: [14,16,20,25,25], sumMin: 9, sumMax: 15, cMin: 10, cMax: 13, target: 8, turns: 17, crossReq: 2, earlyReq: 0, pinned: 2 }
+  ];
+
+  const TYPE_WEIGHTS = { sum: 1.0, pair: 1.0, parity: 1.0, run: 1.2, trio: 1.3, contrast: 1.4 };
+  const MODIFIERS = ['Precision', 'Brisk', 'Anchored', 'Pattern Heavy'];
+
+  /* =========================================================
+     STORAGE (Decoupled, safe try/catch)
+     ========================================================= */
+  const Storage = {
+    read(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return structuredClone(fallback);
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return structuredClone(fallback);
+        return { ...structuredClone(fallback), ...parsed };
+      } catch {
+        return structuredClone(fallback);
+      }
+    },
+    write(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    },
+    remove(key) {
+      try { localStorage.removeItem(key); } catch {}
+    },
+    loadActiveRun() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.ACTIVE);
+        if (!raw) return null;
+        const d = JSON.parse(raw);
+        if (!d || !Array.isArray(d.board) || d.board.length !== 5 || typeof d.score !== 'number') return null;
+        return d;
+      } catch { return null; }
+    }
+  };
+
+  /* =========================================================
+     AUDIO (Web Audio API SFX only — no music)
+     ========================================================= */
+  const AudioEngine = (() => {
+    let ctx = null;
+    function ensure() {
+      if (settings.muted || settings.sfxVolume <= 0) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+    function tone(freqStart, freqEnd, dur, type = 'sine', gainVal = 0.14, delay = 0) {
+      const c = ensure(); if (!c) return;
+      const t = c.currentTime + delay;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, t);
+      if (freqEnd !== freqStart) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t + dur);
+      const peak = gainVal * settings.sfxVolume;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+    }
+    function noise(dur, freq, q, gainVal = 0.08) {
+      const c = ensure(); if (!c) return;
+      const len = Math.max(1, Math.floor(c.sampleRate * dur));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const flt = c.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.value = freq;
+      flt.Q.value = q;
+      const g = c.createGain();
+      g.gain.value = gainVal * settings.sfxVolume;
+      src.connect(flt); flt.connect(g); g.connect(c.destination);
+      src.start();
+    }
+    return {
+      unlock() { ensure(); },
+      place() { tone(190, 110, 0.065, 'sine', 0.16); noise(0.05, 650, 1.2, 0.08); },
+      slide() { noise(0.09, 1400, 1.8, 0.07); },
+      clear() { tone(520, 780, 0.22, 'triangle', 0.13); tone(780, 780, 0.24, 'sine', 0.06, 0.03); },
+      cross() { tone(440, 440, 0.32, 'triangle', 0.11); tone(660, 660, 0.34, 'triangle', 0.09, 0.03); tone(880, 880, 0.38, 'sine', 0.07, 0.06); },
+      cycle() { tone(392, 392, 0.18, 'triangle', 0.12, 0); tone(494, 494, 0.18, 'triangle', 0.12, 0.11); tone(587, 587, 0.26, 'triangle', 0.14, 0.22); },
+      tick() { tone(1100, 980, 0.04, 'sine', 0.045); },
+      sealLost() { tone(140, 75, 0.22, 'sawtooth', 0.09); },
+      invalid() { tone(210, 160, 0.08, 'sine', 0.07); },
+      gameOver() { tone(330, 310, 0.26, 'triangle', 0.11, 0); tone(247, 220, 0.42, 'triangle', 0.10, 0.22); }
+    };
+  })();
+
+  /* =========================================================
+     RULES ENGINE (GDD 1.1 §2C)
+     ========================================================= */
+  const Rules = {
+    getLineCells(board, axis, index) {
+      const cells = [];
+      const size = board.length;
+      for (let i = 0; i < size; i++) {
+        cells.push(axis === 'row' ? board[index][i] : board[i][index]);
+      }
+      return cells;
+    },
+    checkConcrete(values, slip) {
+      const n = values.length;
+      if (n < 3) return false;
+      switch (slip.type) {
+        case 'sum': {
+          let s = 0;
+          for (const v of values) s += v;
+          return s === slip.param;
+        }
+        case 'pair': {
+          const cnt = [0,0,0,0,0,0];
+          for (const v of values) { cnt[v]++; if (cnt[v] >= 2) return true; }
+          return false;
+        }
+        case 'trio': {
+          const cnt = [0,0,0,0,0,0];
+          for (const v of values) { cnt[v]++; if (cnt[v] >= 3) return true; }
+          return false;
+        }
+        case 'run': {
+          for (let i = 0; i < n - 1; i++) if (values[i] >= values[i + 1]) return false;
+          return true;
+        }
+        case 'parity': {
+          const p = slip.param === 'ODD' ? 1 : 0;
+          for (const v of values) if (v % 2 !== p) return false;
+          return true;
+        }
+        case 'contrast': {
+          let s = 0;
+          for (let i = 0; i < n; i++) {
+            s += values[i];
+            if (i < n - 1 && values[i] === values[i + 1]) return false;
+          }
+          return s >= slip.param;
+        }
+      }
+      return false;
+    },
+    evaluateSlip(board, slip) {
+      const cells = this.getLineCells(board, slip.axis, slip.index);
+      const filled = cells.filter(Boolean);
+      if (filled.length < 3) return false;
+      const wildIdx = [];
+      const baseVals = filled.map((t, idx) => {
+        if (t.kind === 'wild') { wildIdx.push(idx); return 1; }
+        return t.value;
+      });
+      if (wildIdx.length === 0) return this.checkConcrete(baseVals, slip);
+      // Independently test 5^k combinations (k <= 2 → max 25 checks)
+      const recurse = (wi) => {
+        if (wi === wildIdx.length) return this.checkConcrete(baseVals, slip);
+        const pos = wildIdx[wi];
+        for (let v = 1; v <= 5; v++) {
+          baseVals[pos] = v;
+          if (recurse(wi + 1)) return true;
+        }
+        return false;
+      };
+      return recurse(0);
+    },
+    formatSlip(slip) {
+      switch (slip.type) {
+        case 'sum': return { label: `= ${slip.param}`, sub: 'Sum' };
+        case 'pair': return { label: '×2', sub: 'Pair' };
+        case 'trio': return { label: '×3', sub: 'Trio' };
+        case 'run': return { label: '↑ RUN', sub: 'Ascend' };
+        case 'parity': return { label: slip.param, sub: 'Parity' };
+        case 'contrast': return { label: `≠ ≥${slip.param}`, sub: 'Contrast' };
+      }
+      return { label: '?', sub: '' };
+    }
+  };
+
+  /* =========================================================
+     SCORING & TIER CONFIG (GDD 1.1 §3)
+     ========================================================= */
+  function getTierConfig(tier, lastMod = null) {
+    if (tier <= 15) return { ...TIER_TABLE[tier], modifier: null };
+    const target = Math.min(12, 8 + Math.floor((tier - 15) / 3));
+    const turns = target * 2 + 1;
+    const pool = MODIFIERS.filter(m => m !== lastMod);
+    const modifier = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      types: ['sum','pair','run','parity','trio','contrast'],
+      active: 6,
+      dMin: 6, dMax: 6,
+      weights: [14,16,20,25,25],
+      sumMin: 9, sumMax: 15,
+      cMin: 10, cMax: 13,
+      target,
+      turns,
+      crossReq: modifier === 'Precision' ? 2 : 0,
+      earlyReq: modifier === 'Brisk' ? 3 : 0,
+      pinned: modifier === 'Anchored' ? 2 : 1,
+      modifier
+    };
+  }
+
+  function streakMultiplier(streak) {
+    if (streak <= 0) return 1.0;
+    return Math.min(2.5, 1.0 + 0.25 * (streak - 1));
+  }
+
+  function calcTurnScore(clearedSlips, boardBeforeClear, isCross, completesCycle, newStreak) {
+    let sub = 0;
+    for (const s of clearedSlips) {
+      const cells = Rules.getLineCells(boardBeforeClear, s.axis, s.index).filter(Boolean);
+      const n = cells.length;
+      const base = 100 * n * (TYPE_WEIGHTS[s.type] || 1.0);
+      const early = 25 * s.countdown;
+      sub += base + early;
+    }
+    const mCross = isCross ? (completesCycle ? 3.0 : 2.0) : 1.0;
+    const mStreak = streakMultiplier(newStreak);
+    return Math.round(sub * mCross * mStreak);
+  }
+
+  /* =========================================================
+     PROCEDURAL GENERATOR & TWO-LAYER FAIRNESS (GDD 1.1 §5)
+     ========================================================= */
+  const Generator = {
+    weightedPick(weights) {
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      for (let i = 0; i < weights.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return i + 1;
+      }
+      return 3;
+    },
+    drawTileValue(cfg, traySlots, slips, board) {
+      // Check anti-starvation urgency relief (60% soft weighting when countdown <= 3)
+      const urgent = slips
+        .filter(s => s.countdown <= 3)
+        .sort((a, b) => a.countdown - b.countdown || a.index - b.index)[0];
+      let candidate = null;
+      if (urgent && Math.random() < 0.60) {
+        const line = Rules.getLineCells(board, urgent.axis, urgent.index).filter(Boolean);
+        const vals = line.filter(t => t.kind !== 'wild').map(t => t.value);
+        let helpful = [];
+        if (urgent.type === 'sum') {
+          const curSum = vals.reduce((a, b) => a + b, 0);
+          const maxAllow = Math.min(5, urgent.param - curSum);
+          for (let v = 1; v <= maxAllow; v++) helpful.push(v);
+        } else if (urgent.type === 'pair' || urgent.type === 'trio') {
+          helpful = [...new Set(vals)];
+        } else if (urgent.type === 'parity') {
+          helpful = urgent.param === 'ODD' ? [1, 3, 5] : [2, 4];
+        } else if (urgent.type === 'run') {
+          const trayHasLow = traySlots.some(v => v !== null && v <= 3);
+          if (!trayHasLow) helpful = [1, 2, 3];
+        } else if (urgent.type === 'contrast') {
+          const lastV = vals[vals.length - 1];
+          for (let v = 1; v <= 5; v++) if (v !== lastV && v >= 2) helpful.push(v);
+        }
+        if (helpful.length > 0) {
+          candidate = helpful[Math.floor(Math.random() * helpful.length)];
+        }
+      }
+      if (candidate === null) candidate = this.weightedPick(cfg.weights);
+      // No triple duplicates guard
+      const otherVals = traySlots.filter(v => v !== null);
+      if (otherVals.length === 2 && otherVals[0] === otherVals[1] && otherVals[0] === candidate) {
+        const alts = [1,2,3,4,5].filter(v => v !== candidate);
+        candidate = alts[Math.floor(Math.random() * alts.length)];
+      }
+      return candidate;
+    },
+    isLineFeasible(board, axis, index, slip) {
+      const cells = Rules.getLineCells(board, axis, index);
+      const filled = cells.filter(Boolean);
+      const emptyCount = 5 - filled.length;
+      const minAdd = Math.max(0, 3 - filled.length);
+      const nonWild = filled.filter(t => t.kind !== 'wild').map(t => t.value);
+      const wildCount = filled.length - nonWild.length;
+
+      if (slip.type === 'sum') {
+        const baseSum = nonWild.reduce((a, b) => a + b, 0);
+        const minSum = baseSum + (wildCount + minAdd) * 1;
+        const maxSum = baseSum + (wildCount + emptyCount) * 5;
+        return slip.param >= Math.max(6, minSum) && slip.param <= Math.min(15, maxSum);
+      }
+      if (slip.type === 'pair') {
+        if (emptyCount >= 2 || wildCount >= 1) return true;
+        return new Set(nonWild).size < nonWild.length;
+      }
+      if (slip.type === 'trio') {
+        if (emptyCount + wildCount >= 3) return true;
+        const cnt = [0,0,0,0,0,0];
+        nonWild.forEach(v => cnt[v]++);
+        const maxFreq = Math.max(0, ...cnt);
+        return maxFreq + emptyCount + wildCount >= 3;
+      }
+      if (slip.type === 'parity') {
+        const p = slip.param === 'ODD' ? 1 : 0;
+        return nonWild.every(v => v % 2 === p);
+      }
+      if (slip.type === 'run') {
+        // Must have strictly increasing fixed values and room for >= 3 total
+        if (wildCount > 0) return true;
+        const seq = [];
+        for (let i = 0; i < 5; i++) if (cells[i]) seq.push({ i, v: cells[i].value });
+        for (let k = 0; k < seq.length - 1; k++) {
+          if (seq[k].v >= seq[k + 1].v) return false;
+          const gapSlots = seq[k + 1].i - seq[k].i - 1;
+          if (gapSlots < 0) return false;
+        }
+        if (seq.length === 0) return true;
+        if (seq.length >= 3) return true;
+        // Count usable strictly increasing placements
+        let possible = seq.length;
+        // before first
+        possible += Math.min(seq[0].i, seq[0].v - 1);
+        // after last
+        possible += Math.min(4 - seq[seq.length - 1].i, 5 - seq[seq.length - 1].v);
+        // between two
+        if (seq.length === 2) {
+          possible += Math.min(seq[1].i - seq[0].i - 1, seq[1].v - seq[0].v - 1);
+        }
+        return possible >= 3;
+      }
+      if (slip.type === 'contrast') {
+        for (let k = 0; k < nonWild.length - 1; k++) if (nonWild[k] === nonWild[k + 1]) return false;
+        const baseSum = nonWild.reduce((a, b) => a + b, 0);
+        return baseSum + (wildCount + emptyCount) * 5 >= slip.param;
+      }
+      return true;
+    },
+    pickSlipForEdge(board, axis, index, cfg, activeSlips, recentHistory, turnNum, grace = 0) {
+      let pool = [...cfg.types];
+      if (cfg.modifier === 'Pattern Heavy' && Math.random() < 0.65) {
+        const pat = pool.filter(t => ['run','trio','contrast'].includes(t));
+        if (pat.length) pool = pat;
+      }
+      const sameAxis = activeSlips.filter(s => s.axis === axis);
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const type = pool[Math.floor(Math.random() * pool.length)];
+        let param = null;
+        if (type === 'sum') {
+          const span = cfg.sumMax - cfg.sumMin + 1;
+          param = cfg.sumMin + Math.floor(Math.random() * span);
+          param = Math.max(6, Math.min(15, param));
+        } else if (type === 'parity') {
+          param = Math.random() < 0.5 ? 'ODD' : 'EVEN';
+        } else if (type === 'contrast') {
+          const span = cfg.cMax - cfg.cMin + 1;
+          param = cfg.cMin + Math.floor(Math.random() * span);
+        }
+        const sig = `${type}:${param}`;
+        if (sameAxis.some(s => `${s.type}:${s.param}` === sig)) continue;
+        if (attempt < 14 && recentHistory.slice(-3).includes(sig)) continue;
+        const slip = { id: uid(), axis, index, type, param, countdown: 0, spawnTurn: turnNum };
+        if (!this.isLineFeasible(board, axis, index, slip)) continue;
+        if (Rules.evaluateSlip(board, slip)) continue; // never pre-satisfied
+        // Deadline staggering: avoid >2 slips with identical countdown
+        let d = cfg.dMin + Math.floor(Math.random() * (cfg.dMax - cfg.dMin + 1)) + grace;
+        let safety = 0;
+        while (activeSlips.filter(s => s.countdown === d).length >= 2 && safety < 4) {
+          d += 1; safety++;
+        }
+        slip.countdown = d;
+        return slip;
+      }
+      // Fallback: guaranteed feasible Exact Sum
+      const cells = Rules.getLineCells(board, axis, index).filter(Boolean);
+      const baseSum = cells.filter(t => t.kind !== 'wild').reduce((a, b) => a + b.value, 0);
+      const empty = 5 - cells.length;
+      const minT = Math.max(6, baseSum + Math.max(0, 3 - cells.length));
+      const maxT = Math.min(15, baseSum + empty * 5);
+      const param = Math.max(6, Math.min(15, Math.round((minT + maxT) / 2)));
+      return { id: uid(), axis, index, type: 'sum', param, countdown: cfg.dMax + grace, spawnTurn: turnNum };
+    },
+    chooseEdge(board, activeSlips, cfg) {
+      const rowsUsed = new Set(activeSlips.filter(s => s.axis === 'row').map(s => s.index));
+      const colsUsed = new Set(activeSlips.filter(s => s.axis === 'col').map(s => s.index));
+      const maxAxis = Math.ceil(cfg.active / 2);
+      const axes = [];
+      if (rowsUsed.size < maxAxis && rowsUsed.size < 5) axes.push('row');
+      if (colsUsed.size < maxAxis && colsUsed.size < 5) axes.push('col');
+      const axis = axes.length ? axes[Math.floor(Math.random() * axes.length)] : (rowsUsed.size <= colsUsed.size ? 'row' : 'col');
+      const used = axis === 'row' ? rowsUsed : colsUsed;
+      const candidates = [];
+      for (let i = 0; i < 5; i++) {
+        if (used.has(i)) continue;
+        const count = Rules.getLineCells(board, axis, i).filter(Boolean).length;
+        candidates.push({ i, count });
+      }
+      if (!candidates.length) return null;
+      candidates.sort((a, b) => a.count - b.count);
+      const lowCount = candidates[0].count;
+      const best = candidates.filter(c => c.count <= lowCount + 1);
+      return { axis, index: best[Math.floor(Math.random() * best.length)].i };
+    },
+    createStarterBoard() {
+      const b = Array.from({ length: 5 }, () => Array(5).fill(null));
+      const coords = [];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) coords.push([r, c]);
+      shuffle(coords);
+      const rows = new Set(), cols = new Set();
+      let placed = 0;
+      for (const [r, c] of coords) {
+        if (placed >= 5) break;
+        if (placed < 4 && (rows.has(r) || cols.has(c))) continue;
+        const val = 1 + Math.floor(Math.random() * 3);
+        const adj = [[-1,0],[1,0],[0,-1],[0,1]];
+        const dup = adj.some(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          return nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && b[nr][nc] && b[nr][nc].value === val;
+        });
+        if (dup) continue;
+        b[r][c] = { id: uid(), value: val, kind: 'normal' };
+        rows.add(r); cols.add(c); placed++;
+      }
+      return b;
+    },
+    // Lightweight Layer-2 bounded 2-ply progress check (max 50 evaluated states)
+    hasReasonableMove(board, tray, slips) {
+      if (!slips.length) return true;
+      let evals = 0;
+      const CAP = 50;
+      const empty = [];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (!board[r][c]) empty.push([r, c]);
+      if (empty.length > 0 && tray.some(v => v !== null)) return true;
+      for (let r = 0; r < 5 && evals < CAP; r++) {
+        for (let c = 0; c < 5 && evals < CAP; c++) {
+          const t = board[r][c];
+          if (!t || t.kind === 'pinned') continue;
+          for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && !board[nr][nc]) {
+              evals++;
+              return true;
+            }
+          }
+        }
+      }
+      return evals > 0;
+    },
+    spawnPinnedStones(board, slips, count, cycleNum) {
+      const existing = [];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (board[r][c]?.kind === 'pinned') existing.push([r, c]);
+      const needed = Math.max(0, Math.min(2, count) - existing.length);
+      for (let n = 0; n < needed; n++) {
+        let placed = false;
+        for (let attempt = 0; attempt < 15; attempt++) {
+          const r = Math.floor(Math.random() * 5);
+          const c = Math.floor(Math.random() * 5);
+          if (board[r][c]) continue;
+          const adjPinned = [[-1,0],[1,0],[0,-1],[0,1]].some(([dr, dc]) => {
+            const nr = r + dr, nc = c + dc;
+            return nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && board[nr][nc]?.kind === 'pinned';
+          });
+          if (adjPinned) continue;
+          const val = 2 + Math.floor(Math.random() * 3); // 2, 3, or 4
+          board[r][c] = { id: uid(), value: val, kind: 'pinned', lockedCycle: cycleNum };
+          const allOk = slips.every(s => this.isLineFeasible(board, s.axis, s.index, s) && !Rules.evaluateSlip(board, s));
+          if (allOk) { placed = true; break; }
+          board[r][c] = null;
+        }
+        if (!placed) break;
+      }
+    }
+  };
+
+  /* =========================================================
+     HELPERS
+     ========================================================= */
+  let _id = 1;
+  function uid() { return `t${Date.now().toString(36)}${(_id++).toString(36)}`; }
+  function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } }
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    return `${m}:${String(s % 60).padStart(2, '0')}`;
+  }
+  function showToast(msg, isAccent = false) {
+    const el = document.createElement('div');
+    el.className = 'float-msg' + (isAccent ? ' accent' : '');
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1350);
+  }
+
+  /* =========================================================
+     GLOBAL STATE
+     ========================================================= */
+  let settings = Storage.read(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  let records = Storage.read(STORAGE_KEYS.RECORDS, DEFAULT_RECORDS);
+  let state = null;          // active run state
+  let currentScreen = 'home';
+  let timerHandle = null;
+  let selection = null;      // { source: 'tray'|'board', slot?, r?, c? }
+  let pendingMove = null;    // used when confirmMoves setting is ON
+  let hoverCell = null;      // { r, c }
+  let kbCursor = { r: 2, c: 2 };
+  let dragState = null;      // { proxy, source, ... }
+  let lastSettingsReturn = 'home';
+
+  /* =========================================================
+     GAME LIFECYCLE & 9-STEP TURN ENGINE (GDD 1.1 §2D)
+     ========================================================= */
+  function createNewRun() {
+    const cfg = getTierConfig(1, null);
+    const board = Generator.createStarterBoard();
+    const slips = [];
+    const recentHistory = [];
+    for (let i = 0; i < cfg.active; i++) {
+      const edge = Generator.chooseEdge(board, slips, cfg);
+      if (!edge) break;
+      const s = Generator.pickSlipForEdge(board, edge.axis, edge.index, cfg, slips, recentHistory, 0, 0);
+      slips.push(s);
+      recentHistory.push(`${s.type}:${s.param}`);
+    }
+    const tray = [null, null, null];
+    for (let i = 0; i < 3; i++) tray[i] = Generator.drawTileValue(cfg, tray, slips, board);
+
+    state = {
+      board,
+      slips,
+      tray,
+      score: 0,
+      seals: 3,
+      tier: 1,
+      streak: 0,
+      bestStreak: 0,
+      bestTurnScore: 0,
+      totalSlipsCleared: 0,
+      totalCrossClears: 0,
+      turnNumber: 0,
+      elapsedSeconds: 0,
+      rerollsLeft: 1,
+      recentHistory,
+      lastModifier: null,
+      cycle: {
+        num: 1,
+        target: cfg.target,
+        cleared: 0,
+        crossReq: cfg.crossReq,
+        crossDone: 0,
+        earlyReq: cfg.earlyReq,
+        earlyDone: 0,
+        turnsLeft: cfg.turns,
+        turnBudget: cfg.turns,
+        modifier: cfg.modifier
+      },
+      status: 'playing'
+    };
+    selection = null;
+    pendingMove = null;
+    hoverCell = null;
+    saveActiveRun();
+  }
+
+  function saveActiveRun() {
+    if (!state || state.status !== 'playing') return;
+    Storage.write(STORAGE_KEYS.ACTIVE, state);
+  }
+
+  function executeAction(action) {
+    if (!state || state.status !== 'playing') return false;
+    const cfg = getTierConfig(state.tier, state.lastModifier);
+    let actionCell = null;
+    let placedSlot = null;
+
+    // STEP 1: Validate
+    if (action.type === 'place') {
+      const { slot, r, c } = action;
+      if (state.tray[slot] == null || state.board[r][c] !== null) {
+        AudioEngine.invalid();
+        nudgeCell(r, c);
+        return false;
+      }
+      // STEP 2: Mutate
+      state.turnNumber += 1;
+      state.board[r][c] = { id: uid(), value: state.tray[slot], kind: 'normal' };
+      state.tray[slot] = null;
+      placedSlot = slot;
+      actionCell = { r, c };
+      AudioEngine.place();
+    } else if (action.type === 'slide') {
+      const { r1, c1, r2, c2 } = action;
+      const dist = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+      const t = state.board[r1]?.[c1];
+      if (!t || t.kind === 'pinned' || dist !== 1 || state.board[r2]?.[c2] !== null) {
+        AudioEngine.invalid();
+        if (r2 >= 0 && r2 < 5 && c2 >= 0 && c2 < 5) nudgeCell(r2, c2);
+        return false;
+      }
+      state.turnNumber += 1;
+      state.board[r2][c2] = t;
+      state.board[r1][c1] = null;
+      actionCell = { r: r2, c: c2 };
+      AudioEngine.slide();
+    } else if (action.type === 'reroll') {
+      if (state.rerollsLeft <= 0) return false;
+      state.turnNumber += 1;
+      state.rerollsLeft = 0;
+      const oldSig = [...state.tray].sort().join(',');
+      let nextTray = [null, null, null];
+      for (let attempt = 0; attempt < 10; attempt++) {
+        nextTray = [null, null, null];
+        for (let i = 0; i < 3; i++) nextTray[i] = Generator.drawTileValue(cfg, nextTray, state.slips, state.board);
+        if (new Set(nextTray).size >= 2 && [...nextTray].sort().join(',') !== oldSig) break;
+      }
+      state.tray = nextTray;
+      AudioEngine.slide();
+      showToast('Tray rerolled (−1 turn)');
+    } else {
+      return false;
+    }
+
+    // STEP 3: Rule Slip Detection
+    const satisfied = state.slips.filter(s => Rules.evaluateSlip(state.board, s));
+    const clearedRows = satisfied.filter(s => s.axis === 'row').map(s => s.index);
+    const clearedCols = satisfied.filter(s => s.axis === 'col').map(s => s.index);
+    const isCross = clearedRows.length > 0 && clearedCols.length > 0;
+    let cycleJustAdvanced = false;
+    let blockedAnchorBonus = 0;
+
+    // STEP 4: Clear, Combo & Streak Update
+    if (satisfied.length > 0) {
+      state.streak += 1;
+      if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+      const earlyClearsCount = satisfied.filter(s => s.countdown >= 2).length;
+
+      // Predict whether this turn completes the Cycle Objective (for 3.0× Cross-Clear)
+      const projCleared = state.cycle.cleared + satisfied.length;
+      const projCross = state.cycle.crossDone + (isCross ? 1 : 0);
+      const projEarly = state.cycle.earlyDone + earlyClearsCount;
+      const willCompleteCycle = projCleared >= state.cycle.target && projCross >= state.cycle.crossReq && projEarly >= state.cycle.earlyReq;
+
+      const boardSnapshot = structuredClone(state.board);
+      const turnScore = calcTurnScore(satisfied, boardSnapshot, isCross, willCompleteCycle, state.streak);
+      state.score += turnScore;
+      state.totalSlipsCleared += satisfied.length;
+      if (isCross) state.totalCrossClears += 1;
+      if (turnScore > state.bestTurnScore) state.bestTurnScore = turnScore;
+
+      // Remove non-Pinned tiles on cleared lines
+      const toClear = new Set();
+      for (const r of clearedRows) for (let c = 0; c < 5; c++) toClear.add(`${r},${c}`);
+      for (const c of clearedCols) for (let r = 0; r < 5; r++) toClear.add(`${r},${c}`);
+      for (const key of toClear) {
+        const [cr, cc] = key.split(',').map(Number);
+        if (state.board[cr][cc] && state.board[cr][cc].kind !== 'pinned') {
+          state.board[cr][cc] = null;
+        }
+      }
+
+      // Remove cleared slips
+      const clearedIds = new Set(satisfied.map(s => s.id));
+      state.slips = state.slips.filter(s => !clearedIds.has(s.id));
+
+      // Wild Anchor Spawn (Cross-Clear only, max 1 per turn, max 2 active)
+      if (isCross) {
+        const intersections = [];
+        for (const r of clearedRows) for (const c of clearedCols) intersections.push({ r, c });
+        intersections.sort((a, b) => {
+          const da = actionCell ? Math.abs(a.r - actionCell.r) + Math.abs(a.c - actionCell.c) : 0;
+          const db = actionCell ? Math.abs(b.r - actionCell.r) + Math.abs(b.c - actionCell.c) : 0;
+          return da - db || a.r - b.r || a.c - b.c;
+        });
+        const chosen = intersections.find(p => state.board[p.r][p.c]?.kind !== 'pinned');
+        if (chosen) {
+          // Enforce max 2 active Wild Anchors: oldest solidifies to 3
+          const activeWilds = [];
+          for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+            const t = state.board[r][c];
+            if (t && t.kind === 'wild') activeWilds.push({ r, c, t });
+          }
+          if (activeWilds.length >= 2) {
+            activeWilds.sort((a, b) => a.t.remainingTurns - b.t.remainingTurns || a.t.spawnTurn - b.t.spawnTurn);
+            const old = activeWilds[0];
+            state.board[old.r][old.c] = { id: uid(), value: 3, kind: 'normal' };
+          }
+          state.board[chosen.r][chosen.c] = { id: uid(), value: 0, kind: 'wild', remainingTurns: 3, spawnTurn: state.turnNumber };
+        } else {
+          blockedAnchorBonus = 150;
+          state.score += blockedAnchorBonus;
+        }
+        AudioEngine.cross();
+        const multTxt = willCompleteCycle ? '×3' : '×2';
+        showToast(`Cross-Clear ${multTxt} · +${turnScore.toLocaleString()}${blockedAnchorBonus ? ' (+150)' : ''}`, true);
+      } else {
+        AudioEngine.clear();
+        showToast(`+${turnScore.toLocaleString()}${state.streak > 1 ? ` · Streak ${state.streak}` : ''}`);
+      }
+
+      // Update Cycle progress
+      state.cycle.cleared = projCleared;
+      state.cycle.crossDone = projCross;
+      state.cycle.earlyDone = projEarly;
+
+      // STEP 5: Cycle Objective Completion Check (before Step 6 decrements)
+      if (willCompleteCycle) {
+        const completedTier = state.tier;
+        const cycleBonus = 250 * completedTier + 50 * state.cycle.turnsLeft;
+        state.score += cycleBonus;
+        // Seal recovery on completing every 3rd Tier
+        let recoveryNote = '';
+        if (completedTier % 3 === 0) {
+          if (state.seals < 3) {
+            state.seals += 1;
+            recoveryNote = ' · +1 Seal';
+          } else {
+            state.score += 150;
+            recoveryNote = ' · +150 Clean Bonus';
+          }
+        }
+        // Unlock Pinned Stones from completed cycle
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+          if (state.board[r][c]?.kind === 'pinned') {
+            state.board[r][c] = { id: uid(), value: state.board[r][c].value, kind: 'normal' };
+          }
+        }
+        state.tier += 1;
+        state.rerollsLeft = 1;
+        const nextCfg = getTierConfig(state.tier, state.lastModifier);
+        state.lastModifier = nextCfg.modifier;
+        state.cycle = {
+          num: state.cycle.num + 1,
+          target: nextCfg.target,
+          cleared: 0,
+          crossReq: nextCfg.crossReq,
+          crossDone: 0,
+          earlyReq: nextCfg.earlyReq,
+          earlyDone: 0,
+          turnsLeft: nextCfg.turns,
+          turnBudget: nextCfg.turns,
+          modifier: nextCfg.modifier
+        };
+        if (nextCfg.pinned > 0) {
+          Generator.spawnPinnedStones(state.board, state.slips, nextCfg.pinned, state.cycle.num);
+        }
+        cycleJustAdvanced = true;
+        AudioEngine.cycle();
+        setTimeout(() => showToast(`Tier ${state.tier} · +${cycleBonus.toLocaleString()}${recoveryNote}`, true), 260);
+        const rrBtn = document.getElementById('btnReroll');
+        if (rrBtn && !settings.reducedMotion) {
+          rrBtn.classList.remove('pulse');
+          void rrBtn.offsetWidth;
+          rrBtn.classList.add('pulse');
+        }
+      }
+    } else {
+      state.streak = 0;
+    }
+
+    // STEP 6: Decrement Existing Timers (Creation-Turn Immunity)
+    let anyUrgentTick = false;
+    for (const s of state.slips) {
+      if (s.spawnTurn < state.turnNumber) {
+        s.countdown -= 1;
+        if (s.countdown === 2 || s.countdown === 1) anyUrgentTick = true;
+      }
+    }
+    if (!cycleJustAdvanced) {
+      state.cycle.turnsLeft = Math.max(0, state.cycle.turnsLeft - 1);
+    }
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+      const t = state.board[r][c];
+      if (t && t.kind === 'wild' && t.spawnTurn < state.turnNumber) {
+        t.remainingTurns -= 1;
+        if (t.remainingTurns <= 0) {
+          state.board[r][c] = { id: uid(), value: 3, kind: 'normal' };
+        }
+      }
+    }
+    if (anyUrgentTick) AudioEngine.tick();
+
+    // STEP 7: Failure & Expiry Resolution (Max 1 Seal Lost per Turn)
+    let sealLostThisTurn = false;
+    const expired = state.slips.filter(s => s.countdown <= 0);
+    if (expired.length > 0) {
+      const expIds = new Set(expired.map(s => s.id));
+      state.slips = state.slips.filter(s => !expIds.has(s.id));
+      state.seals = Math.max(0, state.seals - 1);
+      sealLostThisTurn = true;
+      AudioEngine.sealLost();
+      showToast(expired.length > 1 ? 'Slips expired · −1 Seal' : 'Slip expired · −1 Seal', true);
+    }
+    if (!cycleJustAdvanced && state.cycle.turnsLeft === 0) {
+      state.cycle.cleared = 0;
+      state.cycle.crossDone = 0;
+      state.cycle.earlyDone = 0;
+      state.cycle.turnsLeft = state.cycle.turnBudget;
+      if (!sealLostThisTurn) {
+        state.seals = Math.max(0, state.seals - 1);
+        sealLostThisTurn = true;
+        AudioEngine.sealLost();
+        showToast('Cycle missed · −1 Seal', true);
+      } else {
+        showToast('Cycle timer reset');
+      }
+    }
+
+    // STEP 8: Spawning, Tray Refill & Board-Lock Check
+    const curCfg = getTierConfig(state.tier, state.lastModifier);
+    if (placedSlot !== null) {
+      state.tray[placedSlot] = Generator.drawTileValue(curCfg, state.tray, state.slips, state.board);
+    }
+    const needSlips = Math.max(0, curCfg.active - state.slips.length);
+    for (let i = 0; i < needSlips; i++) {
+      const edge = Generator.chooseEdge(state.board, state.slips, curCfg);
+      if (!edge) break;
+      const grace = expired.length > 0 ? 1 : 0;
+      const ns = Generator.pickSlipForEdge(state.board, edge.axis, edge.index, curCfg, state.slips, state.recentHistory, state.turnNumber, grace);
+      state.slips.push(ns);
+      state.recentHistory.push(`${ns.type}:${ns.param}`);
+      if (state.recentHistory.length > 6) state.recentHistory.shift();
+    }
+
+    // Board-Lock Emergency Check
+    checkBoardLock(sealLostThisTurn);
+
+    // Clear selection & pending confirm
+    selection = null;
+    pendingMove = null;
+    hoverCell = null;
+
+    // STEP 9: Game-Over & Autosave
+    if (state.seals <= 0) {
+      finishRun();
+      return true;
+    }
+    saveActiveRun();
+    renderGame();
+    return true;
+  }
+
+  function checkBoardLock(sealAlreadyLost) {
+    let emptyCount = 0;
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (!state.board[r][c]) emptyCount++;
+    if (emptyCount > 0) return;
+    if (state.slips.some(s => Rules.evaluateSlip(state.board, s))) return;
+
+    const lines = [];
+    for (let i = 0; i < 5; i++) {
+      for (const axis of ['row', 'col']) {
+        const cells = Rules.getLineCells(state.board, axis, i);
+        const removable = cells.filter(t => t && t.kind !== 'pinned').length;
+        if (removable < 1) continue;
+        const slip = state.slips.find(s => s.axis === axis && s.index === i);
+        lines.push({
+          axis, index: i, removable,
+          hasSlip: slip ? 1 : 0,
+          urgency: slip ? slip.countdown : 999
+        });
+      }
+    }
+    lines.sort((a, b) => b.hasSlip - a.hasSlip || a.urgency - b.urgency || b.removable - a.removable || (a.axis === 'row' ? -1 : 1) || a.index - b.index);
+    const chosen = lines.slice(0, 2);
+    for (const ln of chosen) {
+      for (let k = 0; k < 5; k++) {
+        const r = ln.axis === 'row' ? ln.index : k;
+        const c = ln.axis === 'row' ? k : ln.index;
+        if (state.board[r][c] && state.board[r][c].kind !== 'pinned') state.board[r][c] = null;
+      }
+    }
+    // Guarantee >= 4 empty cells
+    const countEmpty = () => {
+      let e = 0;
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (!state.board[r][c]) e++;
+      return e;
+    };
+    if (countEmpty() < 4 && lines[2]) {
+      const ln = lines[2];
+      for (let k = 0; k < 5; k++) {
+        const r = ln.axis === 'row' ? ln.index : k;
+        const c = ln.axis === 'row' ? k : ln.index;
+        if (state.board[r][c] && state.board[r][c].kind !== 'pinned') state.board[r][c] = null;
+      }
+    }
+    if (!sealAlreadyLost) {
+      state.seals = Math.max(0, state.seals - 1);
+      AudioEngine.sealLost();
+      showToast('Board cleared — 1 Seal used', true);
+    } else {
+      showToast('Board cleared');
+    }
+  }
+
+  function finishRun() {
+    state.status = 'gameover';
+    stopTimer();
+    const isNewRecord = state.score > records.bestScore;
+    records.bestScore = Math.max(records.bestScore, state.score);
+    records.highestTier = Math.max(records.highestTier, state.tier);
+    records.totalRuns += 1;
+    records.totalSlipsCleared += state.totalSlipsCleared;
+    records.totalCrossClears += state.totalCrossClears;
+    records.bestTurnScore = Math.max(records.bestTurnScore, state.bestTurnScore);
+    records.bestStreak = Math.max(records.bestStreak, state.bestStreak);
+    records.longestTimeSeconds = Math.max(records.longestTimeSeconds, state.elapsedSeconds);
+    records.recentRuns.unshift({
+      date: new Date().toLocaleDateString(),
+      score: state.score,
+      tier: state.tier,
+      slips: state.totalSlipsCleared,
+      time: state.elapsedSeconds
+    });
+    records.recentRuns = records.recentRuns.slice(0, 10);
+    Storage.write(STORAGE_KEYS.RECORDS, records);
+    Storage.remove(STORAGE_KEYS.ACTIVE);
+    AudioEngine.gameOver();
+    renderGameOver(isNewRecord);
+  }
+
+  function startTimer() {
+    stopTimer();
+    timerHandle = setInterval(() => {
+      if (state && state.status === 'playing' && currentScreen === 'game' && !isAnyModalOpen()) {
+        state.elapsedSeconds += 1;
+      }
+    }, 1000);
+  }
+  function stopTimer() {
+    if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  }
+  function isAnyModalOpen() {
+    return ['modalPause','modalSettings','modalRecords','modalGameOver','modalOverwrite']
+      .some(id => !document.getElementById(id).classList.contains('hidden'));
+  }
+
+  /* =========================================================
+     PREVIEW SIMULATION (Highlights Slips That Would Complete)
+     ========================================================= */
+  function getPreviewSlips(targetR, targetC) {
+    if (!state || !selection) return new Set();
+    const clone = structuredClone(state.board);
+    if (selection.source === 'tray') {
+      if (clone[targetR][targetC] !== null || state.tray[selection.slot] == null) return new Set();
+      clone[targetR][targetC] = { id: 'p', value: state.tray[selection.slot], kind: 'normal' };
+    } else if (selection.source === 'board') {
+      const dist = Math.abs(selection.r - targetR) + Math.abs(selection.c - targetC);
+      if (dist !== 1 || clone[targetR][targetC] !== null) return new Set();
+      const t = clone[selection.r][selection.c];
+      if (!t || t.kind === 'pinned') return new Set();
+      clone[targetR][targetC] = t;
+      clone[selection.r][selection.c] = null;
+    }
+    const ok = new Set();
+    for (const s of state.slips) if (Rules.evaluateSlip(clone, s)) ok.add(s.id);
+    return ok;
+  }
+
+  /* =========================================================
+     RENDERING
+     ========================================================= */
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', settings.theme);
+    document.documentElement.classList.toggle('reduced-motion', !!settings.reducedMotion);
+    const icon = settings.theme === 'dark' ? ICONS.sun : ICONS.moon;
+    document.getElementById('homeThemeBtn').innerHTML = icon;
+    document.getElementById('btnGameTheme').innerHTML = icon;
+    document.getElementById('btnPause').innerHTML = ICONS.pause;
+    document.getElementById('btnMute').innerHTML = settings.muted ? ICONS.mute : ICONS.vol;
+    document.getElementById('togTheme').classList.toggle('on', settings.theme === 'dark');
+    document.getElementById('togMotion').classList.toggle('on', !!settings.reducedMotion);
+    document.getElementById('togConfirm').classList.toggle('on', !!settings.confirmMoves);
+    document.getElementById('rngVolume').value = Math.round(settings.sfxVolume * 100);
+  }
+
+  function showScreen(name) {
+    currentScreen = name;
+    document.getElementById('screenHome').classList.toggle('hidden', name !== 'home');
+    document.getElementById('screenGame').classList.toggle('hidden', name !== 'game');
+    document.getElementById('screenTutorial').classList.toggle('hidden', name !== 'tutorial');
+    document.getElementById('homeCorner').classList.toggle('hidden', name === 'game');
+    if (name === 'home') {
+      stopTimer();
+      renderHome();
+    } else if (name === 'game') {
+      startTimer();
+      renderGame();
+    } else if (name === 'tutorial') {
+      stopTimer();
+      renderTutorial();
+    }
+  }
+
+  function renderHome() {
+    const saved = Storage.loadActiveRun();
+    const btnResume = document.getElementById('btnResume');
+    const btnPlay = document.getElementById('btnPlay');
+    if (saved && saved.seals > 0) {
+      btnResume.classList.remove('hidden');
+      btnResume.textContent = `Resume Run · Tier ${saved.tier}`;
+      btnPlay.className = 'btn btn-secondary';
+      btnPlay.textContent = 'New Run';
+    } else {
+      btnResume.classList.add('hidden');
+      btnPlay.className = 'btn btn-primary';
+      btnPlay.textContent = 'Play';
+    }
+    const badge = document.getElementById('homeBestBadge');
+    if (records.bestScore > 0) {
+      badge.classList.remove('hidden');
+      document.getElementById('homeBestVal').textContent = records.bestScore.toLocaleString();
+    } else {
+      badge.classList.add('hidden');
+    }
+    const banner = document.getElementById('firstVisitBanner');
+    banner.classList.toggle('hidden', !!settings.seenTutorialPrompt || records.totalRuns > 0);
+  }
+
+  function renderGame() {
+    if (!state) return;
+    // Seals
+    const sealsEl = document.getElementById('sealsDisplay');
+    sealsEl.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const s = document.createElement('div');
+      s.className = 'seal' + (i >= state.seals ? ' lost' : '');
+      sealsEl.appendChild(s);
+    }
+    document.getElementById('hudScore').textContent = state.score.toLocaleString();
+    document.getElementById('hudTier').textContent = state.tier;
+    const stEl = document.getElementById('hudStreak');
+    stEl.textContent = state.streak;
+    stEl.classList.toggle('streak-active', state.streak >= 2);
+
+    // Cycle bar
+    const c = state.cycle;
+    let objTxt = `Clear ${c.target} slips`;
+    if (c.crossReq > 0) objTxt += ` · ${c.crossDone}/${c.crossReq} Cross`;
+    if (c.earlyReq > 0) objTxt += ` · ${c.earlyDone}/${c.earlyReq} Early`;
+    document.getElementById('cycleObjText').textContent = objTxt;
+    const modEl = document.getElementById('cycleModBadge');
+    if (c.modifier) { modEl.classList.remove('hidden'); modEl.textContent = c.modifier; }
+    else modEl.classList.add('hidden');
+    document.getElementById('cycleProg').innerHTML = `<strong>${Math.min(c.cleared, c.target)}</strong>/${c.target}`;
+    const turnsEl = document.getElementById('cycleTurns');
+    turnsEl.textContent = `${c.turnsLeft} left`;
+    turnsEl.classList.toggle('urgent', c.turnsLeft <= 3);
+
+    // Preview calculation
+    const previewSet = hoverCell ? getPreviewSlips(hoverCell.r, hoverCell.c) : new Set();
+    const previewGhostVal = (hoverCell && selection)
+      ? (selection.source === 'tray' ? state.tray[selection.slot] : (state.board[selection.r]?.[selection.c]?.kind === 'wild' ? '★' : state.board[selection.r]?.[selection.c]?.value))
+      : null;
+
+    // 5x5 Matrix + slips
+    const matrix = document.getElementById('gameMatrix');
+    matrix.innerHTML = '';
+    for (let r = 0; r < 5; r++) {
+      for (let cIdx = 0; cIdx < 5; cIdx++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.r = r;
+        cell.dataset.c = cIdx;
+        cell.setAttribute('role', 'gridcell');
+        const t = state.board[r][cIdx];
+        const isTarget = !t && selection && (
+          selection.source === 'tray' ||
+          (selection.source === 'board' && Math.abs(selection.r - r) + Math.abs(selection.c - cIdx) === 1)
+        );
+        if (isTarget) cell.classList.add('valid-target');
+        if (hoverCell && hoverCell.r === r && hoverCell.c === cIdx && isTarget) {
+          cell.classList.add('drop-hover', 'ghost-tile');
+          cell.dataset.ghost = previewGhostVal;
+        }
+        if (kbCursor.r === r && kbCursor.c === cIdx && document.body.dataset.input === 'kb') {
+          cell.classList.add('kb-focus');
+        }
+        if (t) {
+          const tileEl = createTileElement(t);
+          if (selection && selection.source === 'board' && selection.r === r && selection.c === cIdx) {
+            tileEl.classList.add('selected');
+          }
+          if (t.kind !== 'pinned') {
+            tileEl.addEventListener('pointerdown', (e) => onBoardTilePointerDown(e, r, cIdx));
+          }
+          cell.appendChild(tileEl);
+        }
+        cell.addEventListener('click', () => onCellClick(r, cIdx));
+        cell.addEventListener('pointerenter', () => {
+          if (selection && !dragState) { hoverCell = { r, c: cIdx }; updatePreviewHighlights(); }
+        });
+        matrix.appendChild(cell);
+      }
+      // Row slip
+      const rs = state.slips.find(s => s.axis === 'row' && s.index === r);
+      matrix.appendChild(createSlipElement(rs, 'row', previewSet));
+    }
+    // Column slips
+    for (let cIdx = 0; cIdx < 5; cIdx++) {
+      const cs = state.slips.find(s => s.axis === 'col' && s.index === cIdx);
+      matrix.appendChild(createSlipElement(cs, 'col', previewSet));
+    }
+    const spacer = document.createElement('div');
+    spacer.className = 'corner-spacer';
+    matrix.appendChild(spacer);
+
+    // Draft Tray
+    const trayEl = document.getElementById('traySlots');
+    trayEl.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'tray-slot';
+      const val = state.tray[i];
+      if (val != null) {
+        const te = document.createElement('div');
+        te.className = 'tile' + (selection && selection.source === 'tray' && selection.slot === i ? ' selected' : '');
+        te.textContent = val;
+        te.addEventListener('pointerdown', (e) => onTrayTilePointerDown(e, i));
+        te.addEventListener('click', (e) => {
+          e.stopPropagation();
+          AudioEngine.unlock();
+          if (selection && selection.source === 'tray' && selection.slot === i) selection = null;
+          else selection = { source: 'tray', slot: i };
+          pendingMove = null;
+          hoverCell = null;
+          renderGame();
+        });
+        slot.appendChild(te);
+      }
+      const key = document.createElement('span');
+      key.className = 'tray-key';
+      key.textContent = i + 1;
+      slot.appendChild(key);
+      trayEl.appendChild(slot);
+    }
+
+    // Reroll button
+    const rr = document.getElementById('btnReroll');
+    document.getElementById('rerollCount').textContent = state.rerollsLeft;
+    rr.disabled = state.rerollsLeft <= 0;
+
+    // Confirm bar (accessibility option)
+    const cb = document.getElementById('confirmBar');
+    if (pendingMove) {
+      cb.classList.remove('hidden');
+      document.getElementById('confirmBarText').textContent = pendingMove.type === 'place'
+        ? `Place ${state.tray[pendingMove.slot]} at (${pendingMove.r + 1}, ${pendingMove.c + 1})?`
+        : `Slide stone to (${pendingMove.r2 + 1}, ${pendingMove.c2 + 1})?`;
+    } else {
+      cb.classList.add('hidden');
+    }
+
+    // Dynamic hint
+    const hint = document.getElementById('gameHint');
+    if (selection?.source === 'tray') hint.textContent = `Tap any open square to place ${state.tray[selection.slot]}.`;
+    else if (selection?.source === 'board') hint.textContent = 'Tap an adjacent open square to slide this stone.';
+    else hint.textContent = 'Select a tray tile to place, or slide any unlocked stone one step.';
+  }
+
+  function updatePreviewHighlights() {
+    if (!state || currentScreen !== 'game') return;
+    const previewSet = hoverCell ? getPreviewSlips(hoverCell.r, hoverCell.c) : new Set();
+    document.querySelectorAll('#gameMatrix .slip').forEach(el => {
+      el.classList.toggle('preview-ok', previewSet.has(el.dataset.slipId));
+    });
+    document.querySelectorAll('#gameMatrix .cell').forEach(el => {
+      const r = Number(el.dataset.r), c = Number(el.dataset.c);
+      const isHover = hoverCell && hoverCell.r === r && hoverCell.c === c && el.classList.contains('valid-target');
+      el.classList.toggle('drop-hover', isHover);
+      if (isHover && selection) {
+        el.classList.add('ghost-tile');
+        el.dataset.ghost = selection.source === 'tray'
+          ? state.tray[selection.slot]
+          : (state.board[selection.r]?.[selection.c]?.kind === 'wild' ? '★' : state.board[selection.r]?.[selection.c]?.value);
+      } else {
+        el.classList.remove('ghost-tile');
+      }
+    });
+  }
+
+  function createTileElement(t) {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    if (t.kind === 'pinned') {
+      el.classList.add('pinned');
+      el.textContent = t.value;
+      el.title = 'Pinned Stone (locked this Cycle)';
+    } else if (t.kind === 'wild') {
+      el.classList.add('wild');
+      el.textContent = '★';
+      const pips = document.createElement('div');
+      pips.className = 'wild-pips';
+      for (let i = 0; i < 3; i++) {
+        const p = document.createElement('span');
+        p.className = 'wild-pip' + (i < t.remainingTurns ? ' on' : '');
+        pips.appendChild(p);
+      }
+      el.appendChild(pips);
+      el.title = `Wild Anchor (${t.remainingTurns} turns left)`;
+    } else {
+      el.textContent = t.value;
+    }
+    return el;
+  }
+
+  function createSlipElement(slip, axis, previewSet) {
+    const el = document.createElement('div');
+    el.className = `slip ${axis}-slip`;
+    if (!slip) {
+      el.classList.add('empty');
+      return el;
+    }
+    el.dataset.slipId = slip.id;
+    const f = Rules.formatSlip(slip);
+    el.innerHTML = `<span class="slip-label">${f.label}</span><span class="slip-sub">${f.sub}</span><span class="slip-count">${slip.countdown}</span>`;
+    if (slip.countdown <= 2) el.classList.add('urgent');
+    if (previewSet && previewSet.has(slip.id)) el.classList.add('preview-ok');
+    return el;
+  }
+
+  function nudgeCell(r, c) {
+    const el = document.querySelector(`#gameMatrix .cell[data-r="${r}"][data-c="${c}"]`);
+    if (!el) return;
+    el.classList.remove('nudge');
+    void el.offsetWidth;
+    el.classList.add('nudge');
+  }
+
+  /* =========================================================
+     POINTER / TOUCH / DRAG INTERACTION
+     ========================================================= */
+  function commitOrConfirm(action) {
+    if (settings.confirmMoves) {
+      pendingMove = action;
+      renderGame();
+    } else {
+      executeAction(action);
+    }
+  }
+
+  function onCellClick(r, c) {
+    AudioEngine.unlock();
+    document.body.dataset.input = 'ptr';
+    if (!state || dragState) return;
+    const t = state.board[r][c];
+    if (selection && !t) {
+      if (selection.source === 'tray') {
+        commitOrConfirm({ type: 'place', slot: selection.slot, r, c });
+        return;
+      }
+      if (selection.source === 'board') {
+        const dist = Math.abs(selection.r - r) + Math.abs(selection.c - c);
+        if (dist === 1) {
+          commitOrConfirm({ type: 'slide', r1: selection.r, c1: selection.c, r2: r, c2: c });
+          return;
+        }
+      }
+    }
+    if (t && t.kind !== 'pinned') {
+      if (selection && selection.source === 'board' && selection.r === r && selection.c === c) selection = null;
+      else selection = { source: 'board', r, c };
+      pendingMove = null;
+      renderGame();
+    } else if (!t && selection) {
+      AudioEngine.invalid();
+      nudgeCell(r, c);
+    }
+  }
+
+  function beginDrag(e, sourceInfo, labelText) {
+    AudioEngine.unlock();
+    document.body.dataset.input = 'ptr';
+    if (e.button !== undefined && e.button !== 0) return;
+    const startX = e.clientX, startY = e.clientY;
+    let moved = false;
+    let proxy = null;
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) > 8) {
+        moved = true;
+        selection = sourceInfo;
+        proxy = document.createElement('div');
+        proxy.className = 'drag-proxy';
+        proxy.textContent = labelText;
+        document.body.appendChild(proxy);
+        dragState = { active: true };
+        renderGame();
+      }
+      if (moved && proxy) {
+        proxy.style.left = `${ev.clientX}px`;
+        proxy.style.top = `${ev.clientY}px`;
+        const hit = hitTestCell(ev.clientX, ev.clientY, true);
+        if (hit && (!hoverCell || hoverCell.r !== hit.r || hoverCell.c !== hit.c)) {
+          hoverCell = hit;
+          updatePreviewHighlights();
+        } else if (!hit && hoverCell) {
+          hoverCell = null;
+          updatePreviewHighlights();
+        }
+      }
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (proxy) proxy.remove();
+      if (moved) {
+        const hit = hitTestCell(ev.clientX, ev.clientY, true);
+        dragState = null;
+        if (hit) {
+          if (sourceInfo.source === 'tray') commitOrConfirm({ type: 'place', slot: sourceInfo.slot, r: hit.r, c: hit.c });
+          else if (sourceInfo.source === 'board' && Math.abs(sourceInfo.r - hit.r) + Math.abs(sourceInfo.c - hit.c) === 1) {
+            commitOrConfirm({ type: 'slide', r1: sourceInfo.r, c1: sourceInfo.c, r2: hit.r, c2: hit.c });
+          } else {
+            hoverCell = null;
+            renderGame();
+          }
+        } else {
+          hoverCell = null;
+          renderGame();
+        }
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function onTrayTilePointerDown(e, slot) {
+    if (state.tray[slot] == null) return;
+    beginDrag(e, { source: 'tray', slot }, state.tray[slot]);
+  }
+  function onBoardTilePointerDown(e, r, c) {
+    const t = state.board[r][c];
+    if (!t || t.kind === 'pinned') return;
+    beginDrag(e, { source: 'board', r, c }, t.kind === 'wild' ? '★' : t.value);
+  }
+
+  function hitTestCell(x, y, innerHitbox) {
+    const cells = document.querySelectorAll('#gameMatrix .cell');
+    for (const el of cells) {
+      const rect = el.getBoundingClientRect();
+      const padX = innerHitbox ? rect.width * 0.075 : 0;
+      const padY = innerHitbox ? rect.height * 0.075 : 0;
+      if (x >= rect.left + padX && x <= rect.right - padX && y >= rect.top + padY && y <= rect.bottom - padY) {
+        return { r: Number(el.dataset.r), c: Number(el.dataset.c) };
+      }
+    }
+    return null;
+  }
+
+  /* =========================================================
+     KEYBOARD CONTROLS
+     ========================================================= */
+  window.addEventListener('keydown', (e) => {
+    if (currentScreen !== 'game' || isAnyModalOpen() || !state) return;
+    const key = e.key.toLowerCase();
+    if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
+    document.body.dataset.input = 'kb';
+    AudioEngine.unlock();
+
+    if (key === '1' || key === '2' || key === '3') {
+      const slot = Number(key) - 1;
+      if (state.tray[slot] != null) {
+        selection = { source: 'tray', slot };
+        hoverCell = { ...kbCursor };
+        renderGame();
+      }
+      return;
+    }
+    if (key === 'r') {
+      if (state.rerollsLeft > 0) executeAction({ type: 'reroll' });
+      return;
+    }
+    if (key === 'p' || key === 'escape') {
+      openPause();
+      return;
+    }
+    const moves = { arrowup: [-1,0], w: [-1,0], arrowdown: [1,0], s: [1,0], arrowleft: [0,-1], a: [0,-1], arrowright: [0,1], d: [0,1] };
+    if (moves[key]) {
+      const [dr, dc] = moves[key];
+      if (selection && selection.source === 'board' && state.board[selection.r]?.[selection.c]?.kind !== 'pinned') {
+        const nr = selection.r + dr, nc = selection.c + dc;
+        if (nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && !state.board[nr][nc]) {
+          commitOrConfirm({ type: 'slide', r1: selection.r, c1: selection.c, r2: nr, c2: nc });
+          kbCursor = { r: nr, c: nc };
+          return;
+        }
+      }
+      kbCursor.r = Math.max(0, Math.min(4, kbCursor.r + dr));
+      kbCursor.c = Math.max(0, Math.min(4, kbCursor.c + dc));
+      hoverCell = selection ? { ...kbCursor } : null;
+      renderGame();
+      return;
+    }
+    if (key === 'enter' || key === ' ') {
+      if (pendingMove) {
+        executeAction(pendingMove);
+      } else {
+        onCellClick(kbCursor.r, kbCursor.c);
+      }
+    }
+  });
+
+  /* =========================================================
+     INTERACTIVE TUTORIAL (4 Independent 3×3 Boards — GDD 1.1 §8)
+     ========================================================= */
+  let tutStep = 0;
+  let tutBoard = null;
+  let tutTray = [];
+  let tutSlips = [];
+  let tutSelected = null;
+
+  const TUT_STEPS = [
+    {
+      label: 'Step 1 of 4 · Place to Clear',
+      prompt: 'Tap tile 3 in the tray, then tap the highlighted cell to complete Row 1 (= 6).',
+      hint: 'Try placing the 3 in the open terracotta-bordered cell on Row 1.',
+      setup() {
+        tutBoard = [
+          [{ id:'a', value:1, kind:'normal' }, { id:'b', value:2, kind:'normal' }, null],
+          [null, null, null],
+          [null, null, null]
+        ];
+        tutTray = [3, 1, 2];
+        tutSlips = [{ id:'ts1', axis:'row', index:0, type:'sum', param:6, countdown:8 }];
+        tutSelected = { source:'tray', slot:0 };
+      },
+      target: { r: 0, c: 2 },
+      source: null,
+      showSeals: false,
+      doneBtn: false
+    },
+    {
+      label: 'Step 2 of 4 · Slide to Clear',
+      prompt: 'Existing stones can slide one step orthogonally. Move the 4 right into the empty top-center cell.',
+      hint: 'Tap the 4 in the top-left corner, then tap the highlighted cell beside it.',
+      setup() {
+        tutBoard = [
+          [{ id:'c', value:4, kind:'normal' }, null, null],
+          [null, { id:'d', value:4, kind:'normal' }, null],
+          [null, { id:'e', value:2, kind:'normal' }, null]
+        ];
+        tutTray = [1, 3, 5];
+        tutSlips = [{ id:'ts2', axis:'col', index:1, type:'sum', param:10, countdown:7 }];
+        tutSelected = { source:'board', r:0, c:0 };
+      },
+      target: { r: 0, c: 1 },
+      source: { r: 0, c: 0 },
+      showSeals: false,
+      doneBtn: false
+    },
+    {
+      label: 'Step 3 of 4 · Cross-Clear & Wild Anchor',
+      prompt: 'Place 2 in the center to satisfy both = 6 and ×2 at once—spawning a Wild Anchor (★).',
+      hint: 'Drop tile 2 into the highlighted center cell (1, 1).',
+      setup() {
+        tutBoard = [
+          [null, { id:'f', value:2, kind:'normal' }, null],
+          [{ id:'g', value:1, kind:'normal' }, null, { id:'h', value:3, kind:'normal' }],
+          [null, { id:'i', value:4, kind:'normal' }, null]
+        ];
+        tutTray = [2, 5, 1];
+        tutSlips = [
+          { id:'ts3a', axis:'row', index:1, type:'sum', param:6, countdown:6 },
+          { id:'ts3b', axis:'col', index:1, type:'pair', param:null, countdown:5 }
+        ];
+        tutSelected = { source:'tray', slot:0 };
+      },
+      target: { r: 1, c: 1 },
+      source: null,
+      showSeals: false,
+      doneBtn: false
+    },
+    {
+      label: 'Step 4 of 4 · Deadlines & Wax Seals',
+      prompt: 'When a slip drops to 2 or 1 it turns terracotta. Clear it with 4 before it expires and costs a Seal!',
+      hint: 'Place 4 in the highlighted bottom-right corner—or tap Start Run anytime.',
+      setup() {
+        tutBoard = [
+          [null, null, null],
+          [null, null, null],
+          [{ id:'j', value:2, kind:'normal' }, { id:'k', value:3, kind:'normal' }, null]
+        ];
+        tutTray = [4, 1, 2];
+        tutSlips = [{ id:'ts4', axis:'row', index:2, type:'sum', param:9, countdown:2 }];
+        tutSelected = { source:'tray', slot:0 };
+      },
+      target: { r: 2, c: 2 },
+      source: null,
+      showSeals: true,
+      doneBtn: true
+    }
+  ];
+
+  function startTutorial() {
+    settings.seenTutorialPrompt = true;
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    tutStep = 0;
+    TUT_STEPS[0].setup();
+    document.getElementById('tutFeedback').textContent = '';
+    showScreen('tutorial');
+  }
+
+  function renderTutorial() {
+    const step = TUT_STEPS[tutStep];
+    document.getElementById('tutStepLabel').textContent = step.label;
+    document.getElementById('tutPrompt').textContent = step.prompt;
+    document.getElementById('tutSealsRow').classList.toggle('hidden', !step.showSeals);
+    document.getElementById('btnTutNext').classList.toggle('hidden', !step.doneBtn);
+
+    const matrix = document.getElementById('tutMatrix');
+    matrix.innerHTML = '';
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        if (step.target && step.target.r === r && step.target.c === c) cell.classList.add('tut-target');
+        const t = tutBoard[r][c];
+        if (t) {
+          const te = createTileElement(t);
+          if (tutSelected?.source === 'board' && tutSelected.r === r && tutSelected.c === c) te.classList.add('selected');
+          if (step.source && step.source.r === r && step.source.c === c) te.classList.add('tut-source');
+          cell.appendChild(te);
+        }
+        cell.addEventListener('click', () => handleTutCell(r, c));
+        matrix.appendChild(cell);
+      }
+      const rs = tutSlips.find(s => s.axis === 'row' && s.index === r);
+      matrix.appendChild(createSlipElement(rs, 'row', new Set()));
+    }
+    for (let c = 0; c < 3; c++) {
+      const cs = tutSlips.find(s => s.axis === 'col' && s.index === c);
+      matrix.appendChild(createSlipElement(cs, 'col', new Set()));
+    }
+    const sp = document.createElement('div'); sp.className = 'corner-spacer'; matrix.appendChild(sp);
+
+    const tray = document.getElementById('tutTraySlots');
+    tray.innerHTML = '';
+    tutTray.forEach((v, i) => {
+      const slot = document.createElement('div');
+      slot.className = 'tray-slot';
+      if (v != null) {
+        const te = document.createElement('div');
+        te.className = 'tile' + (tutSelected?.source === 'tray' && tutSelected.slot === i ? ' selected' : '');
+        te.textContent = v;
+        te.addEventListener('click', () => {
+          AudioEngine.unlock();
+          tutSelected = { source:'tray', slot: i };
+          renderTutorial();
+        });
+        slot.appendChild(te);
+      }
+      tray.appendChild(slot);
+    });
+  }
+
+  function handleTutCell(r, c) {
+    AudioEngine.unlock();
+    const step = TUT_STEPS[tutStep];
+    const fb = document.getElementById('tutFeedback');
+    if (r === step.target.r && c === step.target.c && tutSelected) {
+      if (tutStep === 0 && tutSelected.source === 'tray' && tutTray[tutSelected.slot] === 3) {
+        tutBoard[r][c] = { id:'x', value:3, kind:'normal' };
+        tutTray[tutSelected.slot] = null;
+        AudioEngine.clear();
+        advanceTut('Clean clear! Row 1 summed to 6.');
+        return;
+      }
+      if (tutStep === 1 && tutSelected.source === 'board' && tutSelected.r === 0 && tutSelected.c === 0) {
+        tutBoard[0][1] = tutBoard[0][0]; tutBoard[0][0] = null;
+        AudioEngine.clear();
+        advanceTut('Column 2 cleared via slide!');
+        return;
+      }
+      if (tutStep === 2 && tutSelected.source === 'tray' && tutTray[tutSelected.slot] === 2) {
+        tutBoard[1][0] = null; tutBoard[1][2] = null; tutBoard[0][1] = null; tutBoard[2][1] = null;
+        tutBoard[1][1] = { id:'w', value:0, kind:'wild', remainingTurns:3 };
+        AudioEngine.cross();
+        advanceTut('Cross-Clear ×2! Wild Anchor ★ spawned.');
+        return;
+      }
+      if (tutStep === 3 && tutSelected.source === 'tray' && tutTray[tutSelected.slot] === 4) {
+        tutBoard[2][2] = { id:'z', value:4, kind:'normal' };
+        AudioEngine.cycle();
+        fb.textContent = 'Deadline beaten! Starting your first run…';
+        renderTutorial();
+        setTimeout(() => { createNewRun(); showScreen('game'); }, 750);
+        return;
+      }
+    }
+    AudioEngine.invalid();
+    fb.textContent = step.hint;
+  }
+
+  function advanceTut(msg) {
+    document.getElementById('tutFeedback').textContent = msg;
+    renderTutorial();
+    setTimeout(() => {
+      tutStep += 1;
+      TUT_STEPS[tutStep].setup();
+      document.getElementById('tutFeedback').textContent = '';
+      renderTutorial();
+    }, 850);
+  }
+
+  /* =========================================================
+     MODALS: PAUSE, SETTINGS, RECORDS, GAME OVER
+     ========================================================= */
+  function openPause() {
+    document.getElementById('pauseRestartConfirm').classList.add('hidden');
+    document.getElementById('modalPause').classList.remove('hidden');
+  }
+  function closePause() {
+    document.getElementById('modalPause').classList.add('hidden');
+  }
+  function openSettings(returnTo) {
+    lastSettingsReturn = returnTo;
+    document.getElementById('clearRecordsConfirm').classList.add('hidden');
+    document.getElementById('modalSettings').classList.remove('hidden');
+  }
+  function openRecords() {
+    const g = document.getElementById('recordsGrid');
+    g.innerHTML = [
+      ['Best Score', records.bestScore.toLocaleString()],
+      ['Highest Tier', records.highestTier || '—'],
+      ['Total Runs', records.totalRuns],
+      ['Slips Cleared', records.totalSlipsCleared],
+      ['Cross-Clears', records.totalCrossClears],
+      ['Best Streak', records.bestStreak]
+    ].map(([l, v]) => `<div class="stat-box"><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+
+    const rw = document.getElementById('recentRunsWrap');
+    if (records.recentRuns.length === 0) {
+      rw.innerHTML = '<p style="font-size:13px;color:var(--text-secondary);text-align:center;">No completed runs yet.</p>';
+    } else {
+      const rows = records.recentRuns.map(r =>
+        `<tr><td>${r.date}</td><td>${r.score.toLocaleString()}</td><td>T${r.tier}</td><td>${formatTime(r.time)}</td></tr>`
+      ).join('');
+      rw.innerHTML = `<table class="records-table"><thead><tr><th>Date</th><th>Score</th><th>Tier</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+    document.getElementById('modalRecords').classList.remove('hidden');
+  }
+
+  function renderGameOver(isNewRecord) {
+    document.getElementById('goNewRecord').classList.toggle('hidden', !isNewRecord);
+    document.getElementById('goStatsGrid').innerHTML = [
+      ['Final Score', state.score.toLocaleString()],
+      ['Personal Best', records.bestScore.toLocaleString()],
+      ['Highest Tier', `Tier ${state.tier}`],
+      ['Time Survived', formatTime(state.elapsedSeconds)],
+      ['Slips Cleared', state.totalSlipsCleared],
+      ['Best Streak', state.bestStreak]
+    ].map(([l, v]) => `<div class="stat-box"><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+    document.getElementById('modalGameOver').classList.remove('hidden');
+  }
+
+  function toggleTheme() {
+    settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    applyTheme();
+  }
+
+  /* =========================================================
+     WIRE EVENTS
+     ========================================================= */
+  document.getElementById('homeThemeBtn').addEventListener('click', toggleTheme);
+  document.getElementById('btnGameTheme').addEventListener('click', toggleTheme);
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    AudioEngine.unlock();
+    const saved = Storage.loadActiveRun();
+    if (saved && saved.seals > 0) {
+      document.getElementById('modalOverwrite').classList.remove('hidden');
+    } else {
+      createNewRun();
+      showScreen('game');
+    }
+  });
+  document.getElementById('btnResume').addEventListener('click', () => {
+    AudioEngine.unlock();
+    const saved = Storage.loadActiveRun();
+    if (saved) { state = saved; selection = null; pendingMove = null; hoverCell = null; showScreen('game'); }
+    else { createNewRun(); showScreen('game'); }
+  });
+  document.getElementById('btnCancelOverwrite').addEventListener('click', () => document.getElementById('modalOverwrite').classList.add('hidden'));
+  document.getElementById('btnDoOverwrite').addEventListener('click', () => {
+    document.getElementById('modalOverwrite').classList.add('hidden');
+    Storage.remove(STORAGE_KEYS.ACTIVE);
+    createNewRun();
+    showScreen('game');
+  });
+
+  document.getElementById('btnTutorial').addEventListener('click', startTutorial);
+  document.getElementById('btnStartTutBanner').addEventListener('click', startTutorial);
+  document.getElementById('btnDismissTutBanner').addEventListener('click', () => {
+    settings.seenTutorialPrompt = true;
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    document.getElementById('firstVisitBanner').classList.add('hidden');
+  });
+  document.getElementById('btnExitTut').addEventListener('click', () => showScreen('home'));
+  document.getElementById('btnTutNext').addEventListener('click', () => { AudioEngine.unlock(); createNewRun(); showScreen('game'); });
+
+  document.getElementById('btnRecords').addEventListener('click', openRecords);
+  document.getElementById('btnCloseRecords').addEventListener('click', () => document.getElementById('modalRecords').classList.add('hidden'));
+
+  document.getElementById('btnSettingsHome').addEventListener('click', () => openSettings('home'));
+  document.getElementById('btnPauseSettings').addEventListener('click', () => { closePause(); openSettings('pause'); });
+  document.getElementById('btnCloseSettings').addEventListener('click', () => {
+    document.getElementById('modalSettings').classList.add('hidden');
+    if (lastSettingsReturn === 'pause') openPause();
+  });
+
+  document.getElementById('togTheme').addEventListener('click', toggleTheme);
+  document.getElementById('togMotion').addEventListener('click', () => {
+    settings.reducedMotion = !settings.reducedMotion;
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    applyTheme();
+  });
+  document.getElementById('togConfirm').addEventListener('click', () => {
+    settings.confirmMoves = !settings.confirmMoves;
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    pendingMove = null;
+    applyTheme();
+    if (currentScreen === 'game') renderGame();
+  });
+  document.getElementById('rngVolume').addEventListener('input', (e) => {
+    settings.sfxVolume = Number(e.target.value) / 100;
+    if (settings.sfxVolume > 0 && settings.muted) settings.muted = false;
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    applyTheme();
+  });
+  document.getElementById('btnMute').addEventListener('click', () => {
+    settings.muted = !settings.muted;
+    Storage.write(STORAGE_KEYS.SETTINGS, settings);
+    applyTheme();
+  });
+  document.getElementById('btnClearRecords').addEventListener('click', () => document.getElementById('clearRecordsConfirm').classList.remove('hidden'));
+  document.getElementById('btnCancelClear').addEventListener('click', () => document.getElementById('clearRecordsConfirm').classList.add('hidden'));
+  document.getElementById('btnDoClear').addEventListener('click', () => {
+    records = structuredClone(DEFAULT_RECORDS);
+    Storage.write(STORAGE_KEYS.RECORDS, records);
+    document.getElementById('clearRecordsConfirm').classList.add('hidden');
+    renderHome();
+    showToast('Records cleared');
+  });
+
+  document.getElementById('btnPause').addEventListener('click', openPause);
+  document.getElementById('btnResumePlay').addEventListener('click', closePause);
+  document.getElementById('btnPauseTutorial').addEventListener('click', () => { closePause(); startTutorial(); });
+  document.getElementById('btnPauseRestart').addEventListener('click', () => document.getElementById('pauseRestartConfirm').classList.remove('hidden'));
+  document.getElementById('btnCancelRestart').addEventListener('click', () => document.getElementById('pauseRestartConfirm').classList.add('hidden'));
+  document.getElementById('btnDoRestart').addEventListener('click', () => {
+    closePause();
+    Storage.remove(STORAGE_KEYS.ACTIVE);
+    createNewRun();
+    renderGame();
+  });
+  document.getElementById('btnPauseHome').addEventListener('click', () => {
+    saveActiveRun();
+    closePause();
+    showScreen('home');
+  });
+
+  document.getElementById('btnReroll').addEventListener('click', () => {
+    AudioEngine.unlock();
+    executeAction({ type: 'reroll' });
+  });
+  document.getElementById('btnCancelMove').addEventListener('click', () => { pendingMove = null; renderGame(); });
+  document.getElementById('btnConfirmMove').addEventListener('click', () => { if (pendingMove) executeAction(pendingMove); });
+
+  document.getElementById('btnGoPlayAgain').addEventListener('click', () => {
+    document.getElementById('modalGameOver').classList.add('hidden');
+    createNewRun();
+    showScreen('game');
+  });
+  document.getElementById('btnGoHome').addEventListener('click', () => {
+    document.getElementById('modalGameOver').classList.add('hidden');
+    showScreen('home');
+  });
+
+  // Init
+  applyTheme();
+  renderHome();
+})();
+</script>
+</body>
+</html>
